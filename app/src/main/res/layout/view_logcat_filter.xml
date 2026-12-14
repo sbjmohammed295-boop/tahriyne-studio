@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Filter bar for the log screen, in the Studio language: the same rounded
+    field the search boxes use, and the level control built the same way so the
+    two read as one row of controls. The chevron sits after the label, which in
+    RTL puts it on the left, where a dropdown arrow belongs.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="@dimen/studio_space_l"
+    android:paddingEnd="@dimen/studio_space_l"
+    android:paddingTop="@dimen/studio_space_s"
+    android:paddingBottom="@dimen/studio_space_xs">
+
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        app:cardCornerRadius="@dimen/studio_radius_sheet"
+        style="@style/Studio.Card">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/studio_space_l"
+            android:paddingEnd="@dimen/studio_space_m">
+
+            <ImageView
+                android:layout_width="@dimen/studio_icon_s"
+                android:layout_height="@dimen/studio_icon_s"
+                android:src="@drawable/baseline_search_24"
+                android:importantForAccessibility="no"
+                app:tint="?colorOnSurfaceVariant" />
+
+            <FrameLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="@dimen/studio_space_m">
+
+                <EditText
+                    android:id="@+id/logcat_search"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@null"
+                    android:paddingTop="@dimen/studio_space_m"
+                    android:paddingBottom="@dimen/studio_space_m"
+                    android:maxLines="1"
+                    android:ellipsize="none"
+                    android:textDirection="locale"
+                    android:inputType="text"
+                    android:imeOptions="actionDone"
+                    android:textColorHint="?colorOnSurfaceVariant"
+                    style="@style/Studio.Text.Body" />
+
+                <TextView
+                    android:id="@+id/logcat_search_hint"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="start|center_vertical"
+                    android:maxLines="1"
+                    android:importantForAccessibility="no"
+                    android:text="@string/logcat_search_hint"
+                    android:textColor="?colorOnSurfaceVariant"
+                    style="@style/Studio.Text.Body" />
+            </FrameLayout>
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/logcat_level"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/studio_space_s"
+        android:clickable="true"
+        android:focusable="true"
+        app:cardCornerRadius="@dimen/studio_radius_sheet"
+        style="@style/Studio.Card">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="@dimen/studio_space_l"
+            android:paddingEnd="@dimen/studio_space_m">
+
+            <TextView
+                android:id="@+id/logcat_level_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                style="@style/Studio.Text.Body" />
+
+            <ImageView
+                android:layout_width="@dimen/studio_icon_s"
+                android:layout_height="@dimen/studio_icon_s"
+                android:layout_marginStart="@dimen/studio_space_xs"
+                android:src="@drawable/baseline_arrow_drop_down_24"
+                android:importantForAccessibility="no"
+                app:tint="?colorOnSurfaceVariant" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+</LinearLayout>

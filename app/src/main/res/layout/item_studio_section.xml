@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:paddingTop="@dimen/studio_space_m" android:layout_width="match_parent" android:layout_height="wrap_content"
+  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <TextView android:id="@+id/studio_section_label" android:paddingBottom="@dimen/studio_space_s" android:layout_width="match_parent" android:layout_height="wrap_content" android:textAlignment="viewStart" android:paddingStart="@dimen/studio_space_xs" style="@style/Studio.Text.SectionLabel" />
+    <com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" style="@style/Studio.Card">
+        <LinearLayout android:orientation="vertical" android:id="@+id/studio_section_rows" android:paddingTop="@dimen/studio_space_s" android:paddingBottom="@dimen/studio_space_s" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    </com.google.android.material.card.MaterialCardView>
+</LinearLayout>

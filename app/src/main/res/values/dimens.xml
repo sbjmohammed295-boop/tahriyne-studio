@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="popupWindowIconSize">28dp</dimen>
+    <dimen name="popupWindowCopyIconSize">16dp</dimen>
+    <dimen name="mp_corner_radius">16dp</dimen>
+    <dimen name="mp_corner_radius_large">24dp</dimen>
+    <dimen name="mp_content_padding">16dp</dimen>
+    <dimen name="mp_toolbar_height">56dp</dimen>
+    <dimen name="mp_elevation">4dp</dimen>
+    <!-- Studio design scale: 4 / 8 / 12 / 16 / 24 / 32, radii small/medium/large -->
+    <dimen name="studio_space_xs">4dp</dimen>
+    <dimen name="studio_space_s">8dp</dimen>
+    <dimen name="studio_space_m">12dp</dimen>
+    <dimen name="studio_space_l">16dp</dimen>
+    <dimen name="studio_space_xl">24dp</dimen>
+    <dimen name="studio_space_xxl">32dp</dimen>
+    <dimen name="studio_radius_chip">10dp</dimen>
+    <dimen name="studio_radius_card">16dp</dimen>
+    <dimen name="studio_radius_sheet">28dp</dimen>
+    <dimen name="studio_hairline">1dp</dimen>
+    <dimen name="studio_icon_s">20dp</dimen>
+    <dimen name="studio_icon_m">24dp</dimen>
+    <dimen name="studio_row_min_height">56dp</dimen>
+</resources>

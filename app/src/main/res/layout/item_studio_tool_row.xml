@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@+id/studio_row_root" android:background="?selectableItemBackground" android:paddingTop="@dimen/studio_space_m" android:paddingBottom="@dimen/studio_space_m" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="@dimen/studio_row_min_height" android:paddingStart="@dimen/studio_space_l" android:paddingEnd="@dimen/studio_space_l"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageView android:id="@+id/studio_row_icon" android:layout_width="@dimen/studio_icon_m" android:layout_height="@dimen/studio_icon_m" android:importantForAccessibility="no" />
+    <LinearLayout android:orientation="vertical" android:layout_width="0.0dip" android:layout_height="wrap_content" android:layout_weight="1.0" android:layout_marginStart="@dimen/studio_space_m">
+        <TextView android:ellipsize="end" android:id="@+id/studio_row_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:textAlignment="viewStart" style="@style/Studio.Text.RowTitle" />
+        <TextView android:ellipsize="end" android:id="@+id/studio_row_subtitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2.0dip" android:maxLines="2" android:textAlignment="viewStart" style="@style/Studio.Text.RowSubtitle" />
+    </LinearLayout>
+</LinearLayout>

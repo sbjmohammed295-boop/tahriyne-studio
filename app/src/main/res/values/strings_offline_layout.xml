@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_layout_title">Offline layout inspector</string>
+    <string name="offline_layout_subtitle">Browse a decoded layout and jump to its XML</string>
+    <string name="offline_layout_intro">Open a decoded Android layout XML file. This shows its element tree, not a running app. It does not load resources, expand includes or run app code.</string>
+    <string name="offline_layout_choose">Choose layout XML</string>
+    <string name="offline_layout_loading">Reading layout…</string>
+    <string name="offline_layout_loaded">Layout diagram, not a screenshot.  %1$s elements. Tap an element to see its XML.</string>
+    <string name="offline_layout_failed">Could not open that layout. Choose a decoded UTF-8 layout XML file under 160 KB with no DOCTYPE and at most 400 elements.</string>
+    <string name="offline_layout_line">Declaration starts at line %1$s</string>
+    <string name="offline_layout_placeholder">Not rendered: custom, included or runtime content.</string>
+    <string name="offline_layout_choose_table">Choose public.xml (optional)</string>
+    <string name="offline_layout_choose_smali">Search a smali file</string>
+    <string name="offline_layout_no_id">No local resource ID on this element.</string>
+    <string name="offline_layout_candidates_help">Candidate references only, not the code that created this view. Choose files from the same decoded project. Select public.xml first to include numeric ID matches.</string>
+    <string name="offline_layout_no_mapping">That public.xml has no matching ID. Symbolic search is still available.</string>
+    <string name="offline_layout_mapping">Mapped ID: %1$s. Choose a smali file to search.</string>
+    <string name="offline_layout_no_hits">No matching ID references in the selected file.</string>
+    <string name="offline_layout_hits">Candidate references in the selected file (first 50 at most):</string>
+    <string name="offline_layout_reference_error">Could not read this file. Use a UTF-8 file under 160 KB from the same decoded project.</string>
+    <string name="offline_layout_folder">Choose decoded layout folder</string>
+    <string name="offline_layout_missing_include">Include not expanded. Select the decoded folder with its matching layout XML.</string>
+</resources>

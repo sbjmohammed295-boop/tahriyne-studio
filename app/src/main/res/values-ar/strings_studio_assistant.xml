@@ -1,0 +1,37 @@
+<resources>
+    <string name="studio_assistant_badge">AI</string>
+    <string name="studio_assistant_long_press">اضغط مطولًا لإخفاء زر المساعد</string>
+    <string name="studio_assistant_setup">اضبط مزوّد الذكاء الاصطناعي ومفتاح API</string>
+    <string name="studio_assistant_welcome">اسأل عن كودك أو اطلب ترجمة. لن يُرسل شيء قبل الضغط على إرسال.</string>
+    <string name="studio_assistant_context">سياق هذه الرسالة</string>
+    <string name="studio_assistant_remove_context">إزالة السياق</string>
+    <string name="studio_assistant_screen">الشاشة</string>
+    <string name="studio_assistant_file">الملف</string>
+    <string name="studio_assistant_class">الصنف</string>
+    <string name="studio_assistant_method">الدالة</string>
+    <string name="studio_assistant_line">السطر</string>
+    <string name="studio_assistant_selection">الأسطر المحددة</string>
+    <string name="studio_assistant_explanation">الشرح</string>
+    <string name="studio_assistant_more">خيارات إضافية</string>
+    <string name="studio_assistant_excerpt">مقتطف من الكود مرفق · اضغط لمراجعته</string>
+    <string name="studio_assistant_sheet_expand">المساعد · توسيع</string>
+    <string name="studio_assistant_sheet_collapse">المساعد · تصغير</string>
+    <string name="studio_assistant_sheet_close">إغلاق</string>
+    <string name="studio_assistant_recent">المحادثات الأخيرة</string>
+    <string name="studio_assistant_recent_empty">لا توجد محادثات محفوظة بعد.</string>
+    <string name="studio_assistant_save_failed">تعذّر حفظ هذه المحادثة على الجهاز.</string>
+    <string name="studio_assistant_reset_file">هل تريد مسح المحادثة والمسودة لهذا الملف؟</string>
+    <string name="studio_assistant_jump">انتقل إلى السطر %1$s</string>
+    <string name="studio_assistant_jump_unavailable">افتح الملف المطابق للانتقال إلى هذا السطر.</string>
+    <string name="studio_assistant_busy">انتظر حتى يكتمل الرد الحالي.</string>
+    <string name="studio_assistant_review_search">ابحث في هذا الملف عن %1$s</string>
+    <string name="studio_assistant_no_literal_matches">لا تطابق نصّي قابل للتعديل في هذا الملف.</string>
+    <string name="studio_assistant_search_hits">اختر السطر المطابق</string>
+    <string name="studio_assistant_preview_expired">تغيّر الملف أو أنه غير مفتوح للتعديل. ابحث مجددًا.</string>
+    <string name="studio_assistant_verify_note">هذا يغيّر النص في المحرر فقط. تحقّق من السلوك ببناء التطبيق وتشغيله.</string>
+    <string name="studio_assistant_discard">تجاهل</string>
+    <string name="studio_assistant_apply">تطبيق</string>
+    <string name="studio_assistant_applied">طُبّق في المحرر. يمكنك التراجع.</string>
+    <string name="studio_assistant_before">قبل</string>
+    <string name="studio_assistant_after">بعد</string>
+</resources>

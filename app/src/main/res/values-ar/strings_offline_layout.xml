@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_layout_title">فاحص التخطيط دون اتصال</string>
+    <string name="offline_layout_subtitle">استعرض تخطيطًا مفكوكًا وانتقل إلى ملف XML</string>
+    <string name="offline_layout_intro">افتح ملف XML مفكوكًا لتخطيط أندرويد. يعرض الفاحص شجرة العناصر، لا واجهة التطبيق أثناء تشغيله. ولا يحمّل الموارد أو التخطيطات المضمّنة أو يشغّل كود التطبيق.</string>
+    <string name="offline_layout_choose">اختر ملف تخطيط XML</string>
+    <string name="offline_layout_loading">جارٍ قراءة التخطيط…</string>
+    <string name="offline_layout_loaded">رسم توضيحي للتخطيط، لا لقطة شاشة. عدد العناصر: %1$s. اضغط على عنصر لعرض موضعه في XML.</string>
+    <string name="offline_layout_failed">تعذّر فتح التخطيط. اختر ملف تخطيط XML مفكوكًا بترميز UTF-8، حجمه أقل من 160 كيلوبايت، بلا تعريف DOCTYPE، ولا يزيد عن 400 عنصر.</string>
+    <string name="offline_layout_line">يبدأ العنصر عند السطر %1$s</string>
+    <string name="offline_layout_placeholder">عنصر غير معروض: محتوى مخصّص أو مضمّن أو يُنشأ أثناء التشغيل.</string>
+    <string name="offline_layout_choose_table">اختر public.xml (اختياري)</string>
+    <string name="offline_layout_choose_smali">ابحث في ملف smali</string>
+    <string name="offline_layout_no_id">لا يحمل هذا العنصر معرّف مورد محليًا.</string>
+    <string name="offline_layout_candidates_help">هذه مراجع محتملة، وليست الكود الذي أنشأ العنصر. اختر الملفات من المشروع المفكوك نفسه. اختر public.xml أولًا للبحث بالمعرّف الرقمي.</string>
+    <string name="offline_layout_no_mapping">لا يوجد معرّف مطابق في public.xml. يمكنك البحث باسم المعرّف.</string>
+    <string name="offline_layout_mapping">المعرّف الرقمي: %1$s. اختر ملف smali للبحث.</string>
+    <string name="offline_layout_no_hits">لا توجد مراجع مطابقة في الملف المحدد.</string>
+    <string name="offline_layout_hits">المراجع المحتملة في الملف المحدد (أول 50 على الأكثر):</string>
+    <string name="offline_layout_reference_error">تعذّرت قراءة الملف. استخدم ملف UTF-8 أصغر من 160 كيلوبايت من المشروع المفكوك نفسه.</string>
+    <string name="offline_layout_folder">اختر مجلد التخطيطات المفكوكة</string>
+    <string name="offline_layout_missing_include">تعذّر عرض التخطيط المضمّن. اختر المجلد المفكوك الذي يحتوي على ملفه.</string>
+</resources>

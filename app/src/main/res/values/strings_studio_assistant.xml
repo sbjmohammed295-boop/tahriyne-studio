@@ -1,0 +1,37 @@
+<resources>
+    <string name="studio_assistant_badge">AI</string>
+    <string name="studio_assistant_long_press">Long press to hide the assistant button</string>
+    <string name="studio_assistant_setup">Set up your AI provider and API key</string>
+    <string name="studio_assistant_welcome">Ask about your own code or request a translation. Nothing is sent until you press Send.</string>
+    <string name="studio_assistant_context">Context for this message</string>
+    <string name="studio_assistant_remove_context">Remove context</string>
+    <string name="studio_assistant_screen">Screen</string>
+    <string name="studio_assistant_file">File</string>
+    <string name="studio_assistant_class">Class</string>
+    <string name="studio_assistant_method">Method</string>
+    <string name="studio_assistant_line">Line</string>
+    <string name="studio_assistant_selection">Selected lines</string>
+    <string name="studio_assistant_explanation">Explanation</string>
+    <string name="studio_assistant_more">More options</string>
+    <string name="studio_assistant_excerpt">Code excerpt attached · Tap to review</string>
+    <string name="studio_assistant_sheet_expand">Assistant · Expand</string>
+    <string name="studio_assistant_sheet_collapse">Assistant · Collapse</string>
+    <string name="studio_assistant_sheet_close">Close</string>
+    <string name="studio_assistant_recent">Recent chats</string>
+    <string name="studio_assistant_recent_empty">No saved chats yet.</string>
+    <string name="studio_assistant_save_failed">Could not save this chat on this device.</string>
+    <string name="studio_assistant_reset_file">Clear the conversation and draft for this file?</string>
+    <string name="studio_assistant_jump">Go to line %1$s</string>
+    <string name="studio_assistant_jump_unavailable">Open the matching file to jump to this line.</string>
+    <string name="studio_assistant_busy">Wait for the current conversation to finish.</string>
+    <string name="studio_assistant_review_search">Search this file for %1$s</string>
+    <string name="studio_assistant_no_literal_matches">No editable literal match in this file.</string>
+    <string name="studio_assistant_search_hits">Choose a matching line</string>
+    <string name="studio_assistant_preview_expired">The file changed or is not open for editing. Search again.</string>
+    <string name="studio_assistant_verify_note">This changes the editor buffer only. Build and run the app to verify its behavior.</string>
+    <string name="studio_assistant_discard">Discard</string>
+    <string name="studio_assistant_apply">Apply</string>
+    <string name="studio_assistant_applied">Applied in the editor. Undo is available.</string>
+    <string name="studio_assistant_before">Before</string>
+    <string name="studio_assistant_after">After</string>
+</resources>

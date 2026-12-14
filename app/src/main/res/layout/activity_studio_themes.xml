@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:background="?colorSurface" android:layout_width="match_parent" android:layout_height="match_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <LinearLayout android:orientation="vertical" android:paddingTop="@dimen/studio_space_l" android:paddingBottom="@dimen/studio_space_m" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="@dimen/studio_space_l" android:paddingEnd="@dimen/studio_space_l">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/studio_themes_title" android:textAlignment="viewStart" style="@style/Studio.Text.Title" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/studio_space_xs" android:text="@string/studio_themes_hint" android:textAlignment="viewStart" style="@style/Studio.Text.RowSubtitle" />
+    </LinearLayout>
+    <androidx.recyclerview.widget.RecyclerView android:id="@+id/studio_themes_grid" android:paddingBottom="@dimen/studio_space_m" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="0.0dip" android:layout_weight="1.0" android:paddingStart="@dimen/studio_space_m" android:paddingEnd="@dimen/studio_space_m" />
+    <LinearLayout android:gravity="end|center" android:orientation="horizontal" android:padding="@dimen/studio_space_l" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <com.google.android.material.button.MaterialButton android:id="@+id/studio_themes_accent" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/studio_accent" style="@style/Studio.Button.Text" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/studio_themes_editor" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/studio_my_themes" android:layout_marginStart="@dimen/studio_space_s" style="@style/Studio.Button.Primary" />
+    </LinearLayout>
+</LinearLayout>

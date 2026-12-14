@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_margin="@dimen/studio_space_xs" style="@style/Studio.Card"
+  xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto">
+    <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <FrameLayout android:id="@+id/studio_theme_preview" android:padding="@dimen/studio_space_m" android:layout_width="match_parent" android:layout_height="76.0dip" android:layout_margin="@dimen/studio_space_s" android:layoutDirection="ltr">
+            <View android:layout_gravity="start|center|top" android:id="@+id/studio_theme_bar" android:layout_width="44.0dip" android:layout_height="4.0dip" />
+            <View android:layout_gravity="end|center|top" android:id="@+id/studio_theme_dot" android:layout_width="14.0dip" android:layout_height="14.0dip" />
+            <View android:layout_gravity="bottom" android:id="@+id/studio_theme_card" android:layout_width="match_parent" android:layout_height="34.0dip" />
+        </FrameLayout>
+        <LinearLayout android:orientation="vertical" android:padding="@dimen/studio_space_m" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:ellipsize="end" android:id="@+id/studio_theme_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:textAlignment="viewStart" style="@style/Studio.Text.RowTitle" />
+            <TextView android:id="@+id/studio_theme_state" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2.0dip" android:textAlignment="viewStart" style="@style/Studio.Text.RowSubtitle" />
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

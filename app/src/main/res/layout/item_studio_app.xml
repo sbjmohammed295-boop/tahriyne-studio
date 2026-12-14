@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:gravity="center_horizontal" android:orientation="vertical" android:background="?selectableItemBackground" android:padding="@dimen/studio_space_s" android:layout_width="match_parent" android:layout_height="wrap_content"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <ImageView android:id="@+id/studio_app_icon" android:layout_width="44.0dip" android:layout_height="44.0dip" android:importantForAccessibility="no" />
+    <TextView android:textColor="?colorOnSurface" android:ellipsize="end" android:gravity="center_horizontal" android:id="@+id/studio_app_label" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="@dimen/studio_space_s" android:maxLines="1" style="@style/Studio.Text.RowSubtitle" />
+    <TextView android:textSize="11.0sp" android:ellipsize="end" android:gravity="center_horizontal" android:id="@+id/studio_app_record" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" style="@style/Studio.Text.RowSubtitle" />
+</LinearLayout>

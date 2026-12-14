@@ -1,0 +1,22 @@
+<resources>
+    <item name="studio_assistant_button" type="id" />
+    <item name="studio_assistant_context_card" type="id" />
+    <item name="studio_assistant_remove_button" type="id" />
+    <item name="studio_assistant_input" type="id" />
+    <item name="studio_assistant_send" type="id" />
+    <item name="studio_assistant_full_host" type="id" />
+    <item name="studio_assistant_sheet" type="id" />
+    <item name="studio_assistant_sheet_chat" type="id" />
+    <item name="studio_assistant_sheet_handle" type="id" />
+    <item name="studio_assistant_stop" type="id" />
+    <item name="studio_assistant_status" type="id" />
+    <item name="studio_assistant_retry" type="id" />
+    <item name="studio_assistant_sheet_close" type="id" />
+    <item name="studio_assistant_gear" type="id" />
+    <item name="studio_assistant_actions" type="id" />
+    <item name="studio_assistant_context_details" type="id" />
+    <item name="studio_assistant_jump" type="id" />
+    <item name="studio_assistant_search_review" type="id" />
+    <item name="studio_assistant_apply_review" type="id" />
+    <item name="studio_assistant_discard_review" type="id" />
+</resources>
