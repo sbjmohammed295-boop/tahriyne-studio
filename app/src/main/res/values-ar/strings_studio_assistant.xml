@@ -34,4 +34,12 @@
     <string name="studio_assistant_applied">طُبّق في المحرر. يمكنك التراجع.</string>
     <string name="studio_assistant_before">قبل</string>
     <string name="studio_assistant_after">بعد</string>
+    <string name="studio_assistant_reply_actions">إجراءات الرد</string>
+    <string name="studio_assistant_copy_reply">انسخ الرد</string>
+    <string name="studio_assistant_share_reply">شارك الرد</string>
+    <string name="studio_assistant_reply_empty">هذا الرد فارغ.</string>
+    <string name="studio_assistant_share_failed">لا يوجد تطبيق يقبل المشاركة.</string>
+    <string name="studio_assistant_reply_clip_label">رد المساعد</string>
+    <string name="studio_assistant_kind_smali">سمالي</string>
 </resources>
+

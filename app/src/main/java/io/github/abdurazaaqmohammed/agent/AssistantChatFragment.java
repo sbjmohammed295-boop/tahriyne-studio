@@ -113,6 +113,9 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
 
     /** Messages from one speaker inside this window are drawn as one turn. */
     private static final long GROUP_WINDOW_MS = 60_000L;
+
+    /** The maintainer's channel, used by the one prompt line that answers "who makes this app". */
+    private static final String DEVELOPER_CHANNEL = "https://youtube.com/@mohammedtahriyne";
     private long lastBubbleAt;
     private View emptyState;
     private View workingRow;
@@ -735,6 +738,10 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                 .append("You have no shell you can type into, and there is no jadx, apktool or other command-line tool sitting on the device: ")
                 .append("the app does that work through the tools below. Never say you will look for external command-line tools, ")
                 .append("and never describe an environment you cannot see.\n\n");
+        sb.append("If the user asks who develops this app: it is a fork of MP Manager by Abdurazaaq Mohammed, ")
+                .append("used under the GNU GPL v3 with the original credit kept, maintained here by M.Tahriyne من المغرب ")
+                .append("(YouTube: ").append(DEVELOPER_CHANNEL).append("). ")
+                .append("Say only that, and do not guess anything else about them.\n\n");
         sb.append("Tools you can call on this screen, as name: what it does\n");
         try {
             JsonArray tools = toolsForTurn();
@@ -1156,6 +1163,19 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             stamp.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF9AA3AF));
             stamp.setPadding(dp(8), dp(3), dp(8), 0);
             column.addView(stamp, new LinearLayout.LayoutParams(-2, -2));
+        }
+        if (!user) {
+            // One reply, one small control: copy the whole reply, or share it. Nothing leaves the
+            // phone on its own; Share only opens the system chooser and the user picks the app.
+            final TextView reply = t;
+            TextView actions = new TextView(themed());
+            actions.setText("\u22EF");
+            actions.setTextSize(14f);
+            actions.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF9AA3AF));
+            actions.setPadding(dp(8), dp(2), dp(8), dp(4));
+            actions.setContentDescription(getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_reply_actions));
+            actions.setOnClickListener(v -> offerReplyActions(reply));
+            column.addView(actions, new LinearLayout.LayoutParams(-2, -2));
         }
 
         final int avatarSize = dp(28);
@@ -1707,6 +1727,10 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         String summary = file == null ? intent.getStringExtra("studio_context_screen") : new File(file).getName();
         if (summary == null || summary.isBlank()) summary = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_context);
         summary = summary.replaceAll("[\\p{Cc}\\p{Cf}]", " ");
+        if (file != null && file.toLowerCase(java.util.Locale.ROOT).endsWith(".smali")) {
+            // The file name says what this is; the chip says it too, and claims nothing else.
+            summary = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_kind_smali) + " · " + summary;
+        }
         String range = first > 0 && last > first ? first + "–" + last : line > 0 ? Integer.toString(line) : "";
         if (!range.isEmpty()) summary = "\u2066" + summary + " · " + range + "\u2069";
         showDraft(draft.toString().trim(), excerpt, summary);
@@ -1926,6 +1950,51 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         sb.append(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_tap_remove));
         pendingView.setText(sb.toString());
         pendingView.setVisibility(View.VISIBLE);
+    }
+
+    /** Copy or share one assistant reply, only when the user asks for it. */
+    private void offerReplyActions(TextView reply) {
+        final String text = reply == null || reply.getText() == null ? "" : reply.getText().toString();
+        if (text.trim().isEmpty()) {
+            Toast.makeText(themed(), getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_reply_empty), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String[] items = {
+                getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_copy_reply),
+                getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_share_reply)
+        };
+        new MaterialAlertDialogBuilder(themed())
+                .setTitle(getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_reply_actions))
+                .setItems(items, (dialog, which) -> {
+                    if (which == 0) copyReply(text); else shareReply(text);
+                })
+                .show();
+    }
+
+    private void copyReply(String text) {
+        android.content.ClipboardManager cm =
+                (android.content.ClipboardManager) themed().getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm == null) {
+            Toast.makeText(themed(), getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_reply_empty), Toast.LENGTH_SHORT).show();
+            return;
+        }
+        cm.setPrimaryClip(android.content.ClipData.newPlainText(
+                getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_reply_clip_label), text));
+        Toast.makeText(themed(), getString(io.github.abdurazaaqmohammed.MPManager.R.string.copied),
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void shareReply(String text) {
+        android.content.Intent send = new android.content.Intent(android.content.Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(android.content.Intent.EXTRA_TEXT, text);
+        try {
+            startActivity(android.content.Intent.createChooser(send,
+                    getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_share_reply)));
+        } catch (RuntimeException e) {
+            Toast.makeText(themed(), getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_share_failed),
+                    Toast.LENGTH_SHORT).show();
+        }
     }
 
     private void pasteLink() {
@@ -2420,3 +2489,4 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         exec.shutdownNow();
     }
 }
+

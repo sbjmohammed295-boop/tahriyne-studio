@@ -34,4 +34,12 @@
     <string name="studio_assistant_applied">Applied in the editor. Undo is available.</string>
     <string name="studio_assistant_before">Before</string>
     <string name="studio_assistant_after">After</string>
+    <string name="studio_assistant_reply_actions">Reply actions</string>
+    <string name="studio_assistant_copy_reply">Copy reply</string>
+    <string name="studio_assistant_share_reply">Share reply</string>
+    <string name="studio_assistant_reply_empty">This reply is empty.</string>
+    <string name="studio_assistant_share_failed">No app accepted the share.</string>
+    <string name="studio_assistant_reply_clip_label">Assistant reply</string>
+    <string name="studio_assistant_kind_smali">Smali</string>
 </resources>
+

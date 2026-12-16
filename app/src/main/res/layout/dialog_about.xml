@@ -57,6 +57,13 @@
             android:text="@string/about_description"
             android:textSize="15sp" />
 
+        <TextView
+            android:id="@+id/aboutDeveloper"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:textSize="15sp" />
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/aboutGithub"
             style="@style/Widget.Material3.Button.OutlinedButton"
@@ -66,6 +73,14 @@
             app:iconGravity="textStart"
             android:layout_marginTop="16dp"
             android:text="@string/github" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/aboutYoutube"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/about_developer_channel" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/aboutTg"
@@ -135,3 +150,4 @@
             android:text="@string/about_tap_for_license" />
     </LinearLayout>
 </ScrollView>
+

@@ -127,6 +127,9 @@
     <string name="about_fork_credit">Tahriyne Studio نسخة متفرعة من MP Manager للمطور Abdurazaaq Mohammed (github.com/AbdurazaaqMohammed/MP-Manager)، بترخيص GNU GPL v3. جميع حقوق النشر الأصلية محفوظة.</string>
     <string name="about_description">مدير ملفات مجاني بنظام الأجزاء المزدوجة، مصمم بـ Material Design لأندرويد مع التركيز على ملفات APK ليكون بديلاً مفتوح المصدر لـ MT Manager.</string>
     <string name="about_by_author">بواسطة %1$s</string>
+    <string name="about_developer">المطوّر</string>
+    <string name="about_developer_name">M.Tahriyne من المغرب</string>
+    <string name="about_developer_channel">قناة YouTube</string>
     <string name="about_open_source_projects">المشاريع مفتوحة المصدر المستخدمة</string>
     <string name="about_tap_for_license">اضغط على مشروع لعرض ترخيصه ورابط المصدر</string>
 
@@ -3145,3 +3148,4 @@
     <string name="agent_tools_unavailable">الأدوات غير متاحة في هذه الجولة، فهذا جواب عادي.</string>
     <string name="agent_tools_refused">هذا النموذج رفض قائمة الأدوات، فهذا الجواب بدون أدوات.</string>
 </resources>
+

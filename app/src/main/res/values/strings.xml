@@ -144,6 +144,9 @@
     <string name="about_description">Tahriyne Studio is a free dual pane, Material Design file manager and APK toolkit for Android.</string>
     <string name="about_fork_credit">Tahriyne Studio is a fork of MP Manager by Abdurazaaq Mohammed (github.com/AbdurazaaqMohammed/MP-Manager), used under the GNU GPL v3. All original copyright notices are kept.</string>
     <string name="about_by_author">by %1$s</string>
+    <string name="about_developer">Developer</string>
+    <string name="about_developer_name">M.Tahriyne من المغرب</string>
+    <string name="about_developer_channel">YouTube channel</string>
     <string name="about_open_source_projects">Open Source Projects Used</string>
     <string name="about_tap_for_license">Tap a project to view its license and source link</string>
 
@@ -3234,3 +3237,4 @@ The stub application is replaced with the real one found in the dump and all inj
     <string name="agent_tools_unavailable">Tools are unavailable this turn, so this is a plain answer.</string>
     <string name="agent_tools_refused">This model refused the tool list, so this answer comes without tools.</string>
 </resources>
+
