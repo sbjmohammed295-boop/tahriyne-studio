@@ -310,6 +310,9 @@ public class FileUtils {
     private static volatile long sValidatedKeystoreSize = -1L;
     private static volatile long sValidatedKeystoreMtime = -1L;
 
+    /** Asset names a bundled debug key may ship under; the first one that opens wins. */
+    private static final String[] DEBUG_KEYSTORE_ASSETS = {"debug.keystore", "keystore"};
+
     public static File getDebugKeystore(Context context) throws IOException {
         File destinationFile = new File(context.getFilesDir(), "debug.keystore");
         String path = destinationFile.getAbsolutePath();
@@ -322,9 +325,27 @@ public class FileUtils {
             }
         }
         synchronized (DEBUG_KEYSTORE_LOCK) {
-            if (!destinationFile.exists() || !isDebugKeystoreValid(destinationFile)) {
-                try (InputStream is = context.getAssets().open("debug.keystore")) {
-                    copyFile(is, destinationFile);
+            if (!isDebugKeystoreValid(destinationFile)) {
+                if (destinationFile.exists()) destinationFile.delete();
+                boolean usable = false;
+                for (String asset : DEBUG_KEYSTORE_ASSETS) {
+                    try (InputStream is = context.getAssets().open(asset)) {
+                        copyFile(is, destinationFile);
+                    } catch (IOException missing) {
+                        continue;
+                    }
+                    if (isDebugKeystoreValid(destinationFile)) {
+                        usable = true;
+                        break;
+                    }
+                    destinationFile.delete();
+                }
+                // No key shipped with this build that opens with the standard password, so create the
+                // standard debug key instead of failing signing: alias androiddebugkey, password android.
+                if (!usable) createDebugKeystore(destinationFile);
+                if (!isDebugKeystoreValid(destinationFile)) {
+                    throw new IOException("the bundled debug key is missing or unreadable and a new one"
+                            + " could not be created in " + destinationFile.getParent());
                 }
             }
             if (destinationFile.isFile()) {
@@ -334,6 +355,26 @@ public class FileUtils {
             }
         }
         return destinationFile;
+    }
+
+    /** Writes the platform-style debug key: alias androiddebugkey, password android, valid 27 years. */
+    private static void createDebugKeystore(File target) throws IOException {
+        try {
+            mt.signature.generate.BouncyCastleKeystoreGenerator.GenerationRequest request =
+                    new mt.signature.generate.BouncyCastleKeystoreGenerator.GenerationRequest();
+            request.keySize = 2048;
+            request.alias = "androiddebugkey";
+            request.storePass = "android";
+            request.keyPass = "android";
+            request.validityDays = 365L * 27L;
+            request.commonName = "Android Debug";
+            request.organizationName = "Android";
+            request.country = "US";
+            request.jksFile = target;
+            mt.signature.generate.BouncyCastleKeystoreGenerator.generate(request);
+        } catch (Exception e) {
+            throw new IOException("creating a debug key failed: " + e.getMessage());
+        }
     }
 
     public static boolean isDebugKeystoreValid(File file) {

@@ -43,6 +43,7 @@ import io.github.abdurazaaqmohammed.ui.editor.FilePickerDialog;
 import net.lingala.zip4j.ZipFile;
 
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -314,7 +315,7 @@ public class SignatureKeyDialog {
                                     AppExecutors.io().execute(() -> {
                                         try {
                                             String storedPass = PasswordEncryptor.decryptString(prefs.getString("keyPass", "android"));
-                                            SignWrapper signWrapper = new SignWrapper(new File(prefs.getString("keyPath", FileUtils.getDebugKeystore(activity).getPath())),
+                                            SignWrapper signWrapper = new SignWrapper(new File(signingKeyPath(activity, prefs)),
                                                     storedPass, v1, v2, v3, v4, signedByS, zipalign);
                                             File cacheDir = new File(activity.getCacheDir(), UUID.randomUUID().toString());
                                             String sigFileName = file.getName();
@@ -364,7 +365,7 @@ public class SignatureKeyDialog {
                             biometricPrompt.authenticate(auth.build());
                         } else AppExecutors.io().execute(() -> {
                             try {
-                                SignWrapper signWrapper = new SignWrapper(new File(prefs.getString("keyPath", FileUtils.getDebugKeystore(activity).getPath())),
+                                SignWrapper signWrapper = new SignWrapper(new File(signingKeyPath(activity, prefs)),
                                         resolvedPassword, v1, v2, v3, v4, signedByS, zipalign);
                                 File cacheDir = new File(activity.getCacheDir(), UUID.randomUUID().toString());
                                 String sigFileName = file.getName();
@@ -667,6 +668,12 @@ public class SignatureKeyDialog {
         if (list == null) return s;
         for (String x : list) if (x != null) s.add(x);
         return s;
+    }
+
+    /** The key in use: the saved path, or the debug key when none is saved. */
+    private static String signingKeyPath(android.content.Context context, SharedPreferences prefs) throws IOException {
+        String saved = prefs.getString("keyPath", null);
+        return TextUtils.isEmpty(saved) ? FileUtils.getDebugKeystore(context).getPath() : saved;
     }
 
     private static boolean verifyKeystorePassword(File keyFile, String password) {

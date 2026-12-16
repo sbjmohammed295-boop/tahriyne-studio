@@ -122,13 +122,18 @@ public class SignWrapper {
 
     public static void requireAuth(AppCompatActivity activity, SignKeyCallback callback, Runnable onAbandoned) {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
-        String keyPath;
-        try {
-            keyPath = prefs.getString("keyPath", FileUtils.getDebugKeystore(activity).getPath());
-        } catch (IOException e) {
-            Extensions.showMessage(activity, activity.getString(R.string.sig_default_key_failed, String.valueOf(e.getMessage())));
-            onAbandoned.run();
-            return;
+        // A saved key must keep working even when the default key is unavailable, so only look for the
+        // default when nothing is saved.
+        String keyPath = prefs.getString("keyPath", null);
+        if (TextUtils.isEmpty(keyPath)) {
+            try {
+                keyPath = FileUtils.getDebugKeystore(activity).getPath();
+            } catch (IOException e) {
+                Extensions.showMessage(activity, activity.getString(R.string.sig_default_key_missing,
+                        String.valueOf(e.getMessage())));
+                onAbandoned.run();
+                return;
+            }
         }
         File keyFile = new File(keyPath);
         boolean v1 = prefs.getBoolean("v1", true);

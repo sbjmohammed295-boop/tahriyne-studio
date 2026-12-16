@@ -204,6 +204,9 @@
     <string name="manifest_attr_edit">Edit %1$s</string>
     <string name="manifest_attr_changed">%1$s is now %2$s. Save the manifest to write it into the APK.</string>
     <string name="manifest_attr_not_found">That attribute could not be found in the text; edit it by hand below.</string>
+    <string name="manifest_resumed">Continuing the edited working copy of this APK. The original file is untouched; build to get a signed APK.</string>
+    <string name="manifest_saved_where">Saved into the working copy:\n%1$s\nThe original APK is unchanged. Build it to get a signed APK.</string>
+    <string name="sig_default_key_missing">No signing key available: %1$s\nPick a keystore in the signature dialog, or create a new key there, then sign again.</string>
     <string name="manifest_not_binary">The manifest entry is not binary XML, so it cannot be edited safely here.</string>
     <string name="manifest_no_change">Nothing changed, so nothing was written.</string>
     <string name="manifest_refused_title">Manifest not saved</string>

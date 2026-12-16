@@ -82,6 +82,13 @@ public class App extends Application {
             DexWorkspaceStore.initialize(getFilesDir());
         } catch (java.io.IOException ignored) {
         }
+        // Prepare the debug signing key once, off the main thread, so the first sign does not stall.
+        AppExecutors.io().execute(() -> {
+            try {
+                io.github.abdurazaaqmohammed.util.io.FileUtils.getDebugKeystore(this);
+            } catch (java.io.IOException ignored) {
+            }
+        });
         // Privilege layer (M3/M4): register the available backends. Selection
         // order lives in Registry: DHIZUKU > SHIZUKU > ROOT > NONE.
         Registry.register(DhizukuBackend.get());

@@ -209,6 +209,9 @@
     <string name="manifest_attr_edit">تعديل %1$s</string>
     <string name="manifest_attr_changed">%1$s أصبح %2$s. احفظ المانيفست لكتابته في الملف.</string>
     <string name="manifest_attr_not_found">لم يتم العثور على هذه السمة في النص؛ عدّلها يدوياً أدناه.</string>
+    <string name="manifest_resumed">جارٍ متابعة النسخة العاملة المعدّلة من هذا الملف. الملف الأصلي كما هو؛ استخدم البناء للحصول على APK موقّع.</string>
+    <string name="manifest_saved_where">تم الحفظ في النسخة العاملة:\n%1$s\nالملف الأصلي لم يتغيّر. ابنِ النسخة للحصول على APK موقّع.</string>
+    <string name="sig_default_key_missing">لا يوجد مفتاح توقيع متاح: %1$s\nاختر ملف keystore من نافذة التوقيع أو أنشئ مفتاحاً جديداً هناك، ثم وقّع مرة أخرى.</string>
     <string name="manifest_not_binary">مدخل المانيفست ليس XML ثنائياً، لذا لا يمكن تعديله بأمان هنا.</string>
     <string name="manifest_no_change">لا يوجد تغيير، لذلك لم تتم كتابة أي شيء.</string>
     <string name="manifest_refused_title">لم يتم حفظ المانيفست</string>

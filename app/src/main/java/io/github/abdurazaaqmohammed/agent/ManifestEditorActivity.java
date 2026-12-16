@@ -47,6 +47,8 @@ public class ManifestEditorActivity extends BaseActivity implements AssistantCon
     private final ExecutorService exec = Executors.newSingleThreadExecutor();
     private String session;
     private String openedSource;
+    /** The session's working copy of the APK; the original file is never modified. */
+    private String workApk;
     private int openRevision;
     /** Non-null when the loaded manifest cannot be written back safely; the reason is shown instead. */
     private String writeBlocked;
@@ -231,17 +233,24 @@ public class ManifestEditorActivity extends BaseActivity implements AssistantCon
                 AxmlCodec.Document doc = AxmlCodec.decode(original);
                 final String xml = AxmlCodec.toText(doc);
                 final String blocked = selfCheck(xml, doc);
+                final String workCopy = s.has("work_apk") ? s.get("work_apk").getAsString() : null;
+                final boolean resumed = s.has("resumed") && s.get("resumed").getAsBoolean();
                 runOnUiThread(() -> {
                     if (revision != openRevision || isDestroyed()) return;
                     session = id;
                     openedSource = resolvedPath;
+                    workApk = workCopy;
                     writeBlocked = blocked;
                     editor.setText(xml);
                     renderAttrs(xml);
                     info.setText(summarise(xml));
-                    status.setText(blocked == null
-                            ? getString(R.string.manifest_loaded, xml.length())
-                            : getString(R.string.manifest_blocked, blocked));
+                    if (blocked != null) {
+                        status.setText(getString(R.string.manifest_blocked, blocked));
+                    } else if (resumed) {
+                        status.setText(R.string.manifest_resumed);
+                    } else {
+                        status.setText(getString(R.string.manifest_loaded, xml.length()));
+                    }
                 });
             } catch (Exception e) {
                 final String msg = e.getMessage();
@@ -517,6 +526,7 @@ public class ManifestEditorActivity extends BaseActivity implements AssistantCon
 
     private void showSaved(int size, int was, String diff, String backupPath) {
         StringBuilder body = new StringBuilder();
+        if (workApk != null) body.append(getString(R.string.manifest_saved_where, workApk)).append("\n\n");
         body.append(getString(R.string.manifest_saved_diff, size, was)).append('\n');
         body.append(backupPath == null ? getString(R.string.manifest_backup_none)
                 : getString(R.string.manifest_backup_at, backupPath));

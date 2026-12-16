@@ -205,7 +205,10 @@ public final class McpApkTools {
         result.addProperty("session", session.id);
         result.addProperty("source", session.sourcePath);
         result.addProperty("work_apk", session.workApk.getPath());
-        result.addProperty("note", "Edits apply to the session copy; the source APK is never modified."
+        result.addProperty("resumed", session.resumed);
+        result.addProperty("note", (session.resumed
+                ? "Continuing the earlier session for this APK, so edits already made are in the session copy."
+                : "Edits apply to the session copy; the source APK is never modified.")
                 + " Build output with mp_apk_build.");
         return result;
     }
