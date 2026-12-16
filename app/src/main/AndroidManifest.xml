@@ -262,6 +262,11 @@
             android:exported="false" />
         <activity
             android:theme="@style/Theme.Material3.DayNight.NoActionBar"
+            android:name="io.github.abdurazaaqmohammed.agent.DecompileEngineActivity"
+            android:windowSoftInputMode="adjustResize"
+            android:exported="false" />
+        <activity
+            android:theme="@style/Theme.Material3.DayNight.NoActionBar"
             android:name="io.github.abdurazaaqmohammed.agent.ManifestEditorActivity"
             android:windowSoftInputMode="adjustResize"
             android:exported="false" />

@@ -47,7 +47,7 @@ public class StudioHomeActivity extends BaseActivity {
 
     static {
         put("chat", "ai_agent", "mcp_server");
-        put("edit", "edit_app", "manifest_editor", "project_tools", "project_browser",
+        put("edit", "edit_app", "decompile_engine", "manifest_editor", "project_tools", "project_browser",
                 "resource_editor", "sqlite_editor", "studio_offline_layout");
         put("web", "web_preview_studio", "web_live_reload", "web_responsive_inspector",
                 "web_js_console", "web_project_preview");

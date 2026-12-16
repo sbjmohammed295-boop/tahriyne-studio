@@ -94,6 +94,7 @@ public final class ToolLauncher {
             case "error_log" -> io.github.abdurazaaqmohammed.agent.CrashLogActivity.class;
             case "project_browser" -> io.github.abdurazaaqmohammed.agent.ProjectBrowserActivity.class;
             case "edit_app" -> io.github.abdurazaaqmohammed.agent.EditPlanActivity.class;
+            case "decompile_engine" -> io.github.abdurazaaqmohammed.agent.DecompileEngineActivity.class;
             case "manifest_editor" -> io.github.abdurazaaqmohammed.agent.ManifestEditorActivity.class;
             case "project_tools" -> io.github.abdurazaaqmohammed.agent.ProjectToolsActivity.class;
             case "system_check" -> io.github.abdurazaaqmohammed.studio.SystemReportActivity.class;

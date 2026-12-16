@@ -47,6 +47,8 @@ public final class ToolRegistry {
                     R.drawable.ic_studio_mark, R.string.cat_network, "plugins", true, false),
             new Definition("project_tools", R.string.tools_title, R.string.tools_sub,
                     R.drawable.ic_format_code_mt, R.string.cat_network, "plugins", true, false),
+            new Definition("decompile_engine", R.string.decompile_title, R.string.decompile_sub,
+                    R.drawable.ic_decompile_engine, R.string.cat_network, "plugins", true, false),
             new Definition("manifest_editor", R.string.manifest_title, R.string.manifest_sub,
                     R.drawable.apk_document_24px, R.string.cat_network, "plugins", true, false),
             new Definition("edit_app", R.string.edit_app_title, R.string.edit_app_sub,

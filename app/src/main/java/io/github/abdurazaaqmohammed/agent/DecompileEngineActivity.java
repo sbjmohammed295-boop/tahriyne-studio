@@ -1,0 +1,356 @@
+package io.github.abdurazaaqmohammed.agent;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import com.google.android.material.button.MaterialButton;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipFile;
+
+import io.github.abdurazaaqmohammed.MPManager.R;
+import io.github.abdurazaaqmohammed.ui.common.base.BaseActivity;
+
+/**
+ * المفكِّك: one place that turns an APK into a readable project.
+ *
+ * <p>Default path is resources plus smali, produced on the device by the APKEditor engine the app
+ * already ships; it is the route that works on a phone without a desktop toolchain. Java is a
+ * separate, per-class step through jadx, because a whole-project Java pass is slow on a phone.</p>
+ */
+public class DecompileEngineActivity extends BaseActivity {
+
+    private EditText pathField;
+    private EditText classField;
+    private TextView status;
+    private TextView result;
+    private MaterialButton runButton;
+    private MaterialButton javaButton;
+    private final ExecutorService exec = Executors.newSingleThreadExecutor();
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setFitsSystemWindows(true);
+        int p = dp(14);
+        root.setPadding(p, p, p, p);
+
+        TextView title = new TextView(this);
+        title.setText(R.string.decompile_title);
+        title.setTextSize(22f);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        root.addView(title);
+
+        TextView sub = new TextView(this);
+        sub.setText(R.string.decompile_sub);
+        sub.setTextSize(13f);
+        sub.setAlpha(0.75f);
+        sub.setPadding(0, dp(4), 0, dp(12));
+        root.addView(sub);
+
+        pathField = new EditText(this);
+        pathField.setHint(R.string.decompile_hint);
+        pathField.setSingleLine(true);
+        pathField.setInputType(InputType.TYPE_CLASS_TEXT);
+        pathField.setTextSize(13f);
+        root.addView(pathField);
+
+        LinearLayout pickRow = new LinearLayout(this);
+        pickRow.setOrientation(LinearLayout.HORIZONTAL);
+        pickRow.setPadding(0, dp(8), 0, dp(8));
+        MaterialButton pick = new MaterialButton(this);
+        pick.setText(R.string.decompile_pick);
+        pick.setOnClickListener(v -> pickApk());
+        pickRow.addView(pick);
+        root.addView(pickRow);
+
+        TextView defaultNote = new TextView(this);
+        defaultNote.setText(R.string.decompile_default_note);
+        defaultNote.setTextSize(12f);
+        defaultNote.setAlpha(0.7f);
+        defaultNote.setPadding(0, 0, 0, dp(10));
+        root.addView(defaultNote);
+
+        runButton = new MaterialButton(this);
+        runButton.setText(R.string.decompile_run);
+        runButton.setOnClickListener(v -> run());
+        root.addView(runButton);
+
+        TextView javaNote = new TextView(this);
+        javaNote.setText(R.string.decompile_java_note);
+        javaNote.setTextSize(12f);
+        javaNote.setAlpha(0.7f);
+        javaNote.setPadding(0, dp(14), 0, dp(4));
+        root.addView(javaNote);
+
+        classField = new EditText(this);
+        classField.setHint(R.string.decompile_class_hint);
+        classField.setSingleLine(true);
+        classField.setInputType(InputType.TYPE_CLASS_TEXT);
+        classField.setTextSize(13f);
+        root.addView(classField);
+
+        javaButton = new MaterialButton(this);
+        javaButton.setText(R.string.decompile_java_run);
+        javaButton.setOnClickListener(v -> javaForClass());
+        root.addView(javaButton);
+
+        status = new TextView(this);
+        status.setTextSize(13f);
+        status.setPadding(0, dp(14), 0, dp(6));
+        status.setText(R.string.decompile_idle);
+        root.addView(status);
+
+        result = new TextView(this);
+        result.setTextSize(11f);
+        result.setTypeface(Typeface.MONOSPACE);
+        result.setTextIsSelectable(true);
+        root.addView(result);
+
+        MaterialButton copy = new MaterialButton(this);
+        copy.setText(R.string.decompile_copy);
+        copy.setOnClickListener(v -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null) {
+                cm.setPrimaryClip(ClipData.newPlainText("path", result.getText()));
+                Toast.makeText(this, R.string.decompile_copied, Toast.LENGTH_SHORT).show();
+            }
+        });
+        root.addView(copy);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(root);
+        setContentView(scroll);
+    }
+
+    private void pickApk() {
+        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+        i.setType("*/*");
+        startActivityForResult(i, 51);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != 51 || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        String path = data.getData().getPath();
+        if (path == null) {
+            Toast.makeText(this, R.string.decompile_pick_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+        pathField.setText(path);
+    }
+
+    /** Resources plus smali: the route that works on the phone itself. */
+    private void run() {
+        final File in = inputFile();
+        if (in == null) return;
+        final File outDir = outputDir(in);
+        status.setText(R.string.decompile_running);
+        runButton.setEnabled(false);
+        exec.execute(() -> {
+            try {
+                int api = io.github.abdurazaaqmohammed.feature.apk.FrameworkVersions.DEFAULT_FRAMEWORK_API;
+                io.github.abdurazaaqmohammed.feature.apk.FrameworkExtractor.ensureFrameworkExtracted(this, api);
+                final StringBuilder errors = new StringBuilder();
+                com.reandroid.apk.APKLogger logger = new com.reandroid.apk.APKLogger() {
+                    @Override public void logMessage(String msg) { }
+                    @Override public void logError(String msg, Throwable tr) {
+                        if (msg != null) errors.append(msg).append('\n');
+                        if (tr != null) errors.append(tr.toString()).append('\n');
+                    }
+                    @Override public void logVerbose(String msg) { }
+                };
+                com.reandroid.apkeditor.decompile.DecompileOptions options =
+                        new com.reandroid.apkeditor.decompile.DecompileOptions();
+                options.inputFile = in;
+                options.outputFile = outDir;
+                options.frameworkVersion = api;
+                options.type = com.reandroid.apkeditor.decompile.DecompileOptions.TYPE_XML;
+                options.dexLib = com.reandroid.apkeditor.decompile.DecompileOptions.DEX_LIB_INTERNAL;
+                options.dex = false;          // false means decode dex to smali; true would keep raw dex
+                options.noDexDebug = true;
+                options.keepResPath = true;
+                options.splitJson = true;
+                options.validateResDir = true;
+                options.force = true;
+                options.loadDex = 3;
+                com.reandroid.apkeditor.decompile.Decompiler decompiler =
+                        options.newCommandExecutor(logger);
+                decompiler.setEnableLog(true);
+                decompiler.runCommand();
+
+                int files = countFiles(outDir);
+                int smali = countFiles(new File(outDir, "smali"));
+                writeNotice(outDir);
+                final int f = files;
+                final int s = smali;
+                runOnUiThread(() -> {
+                    runButton.setEnabled(true);
+                    status.setText(getString(R.string.decompile_done, f, s));
+                    result.setText(getString(R.string.decompile_out, outDir.getPath()));
+                });
+            } catch (Throwable t) {
+                AgentLog.logThrowable(this, "decompile", t);
+                final String msg = t.getMessage() == null ? t.toString() : t.getMessage();
+                runOnUiThread(() -> {
+                    runButton.setEnabled(true);
+                    status.setText(getString(R.string.decompile_failed, msg));
+                });
+            }
+        });
+    }
+
+    /** Java for one class, through jadx, only when asked for. */
+    private void javaForClass() {
+        final File in = inputFile();
+        if (in == null) return;
+        final String wanted = classField.getText().toString().trim();
+        if (wanted.isEmpty()) {
+            status.setText(R.string.decompile_class_need);
+            return;
+        }
+        final File outDir = new File(outputDir(in), "java_src");
+        status.setText(R.string.decompile_java_running);
+        javaButton.setEnabled(false);
+        exec.execute(() -> {
+            File tmp = new File(getCacheDir(), "decompile-dex-" + System.nanoTime());
+            try {
+                if (!tmp.mkdirs() && !tmp.isDirectory()) throw new java.io.IOException("cannot create " + tmp);
+                List<File> dexFiles = extractDex(in, tmp);
+                if (dexFiles.isEmpty()) throw new java.io.IOException("no classes.dex in the APK");
+                String code = null;
+                String fullName = wanted;
+                try (jadx.api.JadxDecompiler decompiler = io.github.abdurazaaqmohammed.feature.dex.JadxDecompileHelper.openDecompiler(dexFiles)) {
+                    for (jadx.api.JavaClass clazz : decompiler.getClasses()) {
+                        String name = clazz.getFullName();
+                        if (name.equals(wanted) || name.endsWith("." + wanted)) {
+                            fullName = name;
+                            code = clazz.getCode();
+                            break;
+                        }
+                    }
+                }
+                if (code == null) throw new java.io.IOException("class not found: " + wanted);
+                File target = new File(outDir, fullName.replace('.', '/') + ".java");
+                File parent = target.getParentFile();
+                if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+                    throw new java.io.IOException("cannot create " + parent);
+                }
+                try (OutputStream out = new FileOutputStream(target)) {
+                    out.write(code.getBytes("UTF-8"));
+                }
+                final File written = target;
+                runOnUiThread(() -> {
+                    javaButton.setEnabled(true);
+                    status.setText(getString(R.string.decompile_java_done, written.getPath()));
+                });
+            } catch (Throwable t) {
+                AgentLog.logThrowable(this, "decompile_java", t);
+                final String msg = t.getMessage() == null ? t.toString() : t.getMessage();
+                runOnUiThread(() -> {
+                    javaButton.setEnabled(true);
+                    status.setText(getString(R.string.decompile_failed, msg));
+                });
+            } finally {
+                io.github.abdurazaaqmohammed.feature.dex.JadxDecompileHelper.deleteRecursively(tmp);
+            }
+        });
+    }
+
+    private File inputFile() {
+        String path = pathField.getText().toString().trim();
+        if (path.isEmpty()) {
+            status.setText(R.string.decompile_need_apk);
+            return null;
+        }
+        File in = new File(path);
+        if (!in.isFile()) {
+            status.setText(R.string.decompile_need_apk);
+            return null;
+        }
+        return in;
+    }
+
+    private static File outputDir(File apk) {
+        String name = apk.getName();
+        int dot = name.lastIndexOf('.');
+        String base = dot > 0 ? name.substring(0, dot) : name;
+        return new File(apk.getParentFile(), base + "_decoded");
+    }
+
+    private static List<File> extractDex(File apk, File into) throws Exception {
+        List<File> out = new ArrayList<>();
+        try (ZipFile zip = new ZipFile(apk)) {
+            Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                String entryName = entry.getName();
+                if (!entryName.endsWith(".dex") || entryName.contains("/")) continue;
+                File target = new File(into, entryName);
+                try (InputStream in = zip.getInputStream(entry); OutputStream os = new FileOutputStream(target)) {
+                    byte[] buffer = new byte[16384];
+                    int read;
+                    while ((read = in.read(buffer)) != -1) os.write(buffer, 0, read);
+                }
+                out.add(target);
+            }
+        }
+        return out;
+    }
+
+    private static int countFiles(File dir) {
+        if (dir == null || !dir.isDirectory()) return 0;
+        int n = 0;
+        File[] children = dir.listFiles();
+        if (children == null) return 0;
+        for (File child : children) {
+            n += child.isDirectory() ? countFiles(child) : 1;
+        }
+        return n;
+    }
+
+    /** Keeps the engine attribution with every decoded project, as the licences require. */
+    private static void writeNotice(File outDir) {
+        File notice = new File(outDir, "NOTICE.txt");
+        String body = "Decoded by Tahriyne Studio (المفكِّك).\n\n"
+                + "This project was produced with these engines:\n"
+                + "- APKEditor by REAndroid, Apache License 2.0 (https://github.com/REAndroid/APKEditor)\n"
+                + "- jadx by skylot, Apache License 2.0 (https://github.com/skylot/jadx)\n"
+                + "- aapt2, Apache License 2.0 (Android Open Source Project)\n\n"
+                + "Tahriyne Studio is a fork of MP Manager by Abdurazaaq Mohammed, GNU GPL v3.\n"
+                + "Full licence texts are in the app under Licences.\n";
+        try (OutputStream out = new FileOutputStream(notice)) {
+            out.write(body.getBytes("UTF-8"));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density);
+    }
+}
