@@ -317,6 +317,9 @@ public class ProjectBrowserActivity extends BaseActivity {
             return;
         }
         AssistantProject.setOpenFile(this, f.getPath());
+        // The assistant reads what he is looking at through this bridge. Without it, a file open in the
+        // project browser looked like "no file is open" and the assistant asked him to open one.
+        OpenFileBridge.publish(f.getPath(), text);
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -526,6 +529,7 @@ public class ProjectBrowserActivity extends BaseActivity {
         }
         try (FileOutputStream out = new FileOutputStream(f)) {
             out.write(content.getBytes(StandardCharsets.UTF_8));
+            OpenFileBridge.publish(f.getPath(), content);
             Toast.makeText(this, getString(R.string.agent_project_saved, relative(f)), Toast.LENGTH_SHORT).show();
         } catch (Exception e) {
             Toast.makeText(this, "Save failed: " + e.getMessage(), Toast.LENGTH_LONG).show();

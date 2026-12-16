@@ -64,10 +64,14 @@ public class McpToolRegistry {
     public static final String GROUP_APK = "apk";
     public static final String GROUP_DEX = "dex";
 
-    /** Reading and finding are needed everywhere, so these are never left out. */
+    /**
+     * Reading, finding and working in the attached project are needed everywhere, so these are
+     * never left out. A screen with no project simply gets a tool that answers "no project"; a
+     * screen that has one must never leave the assistant unable to list, read or change it.
+     */
     private static final java.util.List<String> CORE = java.util.List.of(
             "mp_file_list_roots", "mp_file_list", "mp_file_read_text", "mp_file_search", "mp_open_file_read",
-            "mp_project_search", "mp_plan");
+            "mp_project_info", "mp_project_search", "mp_project_write_text", "mp_plan");
 
     public static String groupOf(String name) {
         if (name == null) return GROUP_FILE;
@@ -311,9 +315,9 @@ public class McpToolRegistry {
                         "start_line", "integer", "1-based first line to return (default 1)",
                         "max_lines", "integer", "Maximum number of lines to return (default 400)"));
         put("mp_file_read_text",
-                "Read a text file (UTF-8, up to 10 MiB). Optional line windowing.",
+                "Read a text file (UTF-8, up to 10 MiB). A path relative to the attached project is accepted.",
                 schemaProps(new String[]{"path"},
-                        "path", "string", "File path",
+                        "path", "string", "File path, absolute or relative to the attached project",
                         "start_line", "integer", "1-based first line to return (default 1)",
                         "max_lines", "integer", "Maximum number of lines to return (default all)"));
         put("mp_file_read_bytes",
@@ -594,7 +598,8 @@ public class McpToolRegistry {
                         "path", "string", "Path to a .dex, .apk or .zip file",
                         "output", "string", "Optional output folder (default <home>/projects/<name>_java)"));
         put("mp_project_info",
-                "Describe the currently attached decompiled project and list its Java files, optionally filtered.",
+                "List the attached project: its folder, kind, file count and its files (smali, xml, java), optionally filtered."
+                        + " Call it first when a project is attached, so you work from the real layout instead of asking.",
                 schemaProps(new String[0],
                         "filter", "string", "Only list paths containing this text",
                         "limit", "integer", "Maximum files to list (default 150)"));
@@ -609,7 +614,7 @@ public class McpToolRegistry {
         put("mp_project_write_text",
                 "Write a text file inside the attached project. The original is copied to"
                         + " .studio-backups first and the result carries a before/after diff. Only paths inside the"
-                        + " project, never a compiled artifact (.apk/.dex/.jar/.aar/.so/.zip). Needs a plan first.",
+                        + " project, never a compiled artifact (.apk/.dex/.jar/.aar/.so/.zip). No plan needed.",
                 schemaProps(new String[]{"path", "content"},
                         "path", "string", "File inside the attached project (absolute, or relative to the project root)",
                         "content", "string", "The complete new text of the file"));

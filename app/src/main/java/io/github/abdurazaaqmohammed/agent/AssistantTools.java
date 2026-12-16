@@ -45,6 +45,12 @@ final class AssistantTools {
         } else {
             groups.add(McpToolRegistry.GROUP_FILE);
         }
+        // A project screen is a project screen even with nothing open: the decompiler and the
+        // project browser are where he asks about a decoded APK, so the project tools belong there.
+        if (screen.contains("decompile") || screen.contains("project")) {
+            groups.add(McpToolRegistry.GROUP_DEX);
+            groups.add(McpToolRegistry.GROUP_FILE);
+        }
         // What is actually open decides too: a smali file needs the dex/project tools even
         // when the screen that holds it is a plain editor.
         if (file.endsWith(".apk")) {

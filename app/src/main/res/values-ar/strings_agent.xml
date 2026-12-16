@@ -249,6 +249,7 @@
     <string name="decompile_java_run">فكّ هذا الصنف إلى جافا</string>
     <string name="decompile_java_running">جارٍ فك الصنف بواسطة jadx...</string>
     <string name="decompile_java_done">تمت الكتابة: %1$s</string>
+    <string name="decompile_assistant_knows">المساعد صار يعرف هذا المشروع: سوليه عليه بلا ما تحل أي ملف.</string>
     <string name="decompile_class_need">اكتب اسم الصنف أولاً.</string>
     <string name="manifest_not_binary">مدخل المانيفست ليس XML ثنائياً، لذا لا يمكن تعديله بأمان هنا.</string>
     <string name="manifest_no_change">لا يوجد تغيير، لذلك لم تتم كتابة أي شيء.</string>

@@ -244,6 +244,7 @@
     <string name="decompile_java_run">Decompile that class to Java</string>
     <string name="decompile_java_running">Decompiling the class with jadx...</string>
     <string name="decompile_java_done">Written: %1$s</string>
+    <string name="decompile_assistant_knows">The assistant knows this project now: ask it about it without opening any file.</string>
     <string name="decompile_class_need">Type a class name first.</string>
     <string name="manifest_not_binary">The manifest entry is not binary XML, so it cannot be edited safely here.</string>
     <string name="manifest_no_change">Nothing changed, so nothing was written.</string>

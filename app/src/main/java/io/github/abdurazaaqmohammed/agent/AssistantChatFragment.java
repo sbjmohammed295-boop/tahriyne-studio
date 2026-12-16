@@ -803,7 +803,14 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                         + "The output streams into the activity panel; quote only the lines that matter.\n")
                 .append("- Find before you guess: mp_project_search searches the attached project and the file open in the editor, "
                         + "including a Smali class that has no path on disk, and returns the file, the line and the matching line. "
-                        + "Use it to locate where a name is used rather than assuming.\n");
+                        + "Use it to locate where a name is used rather than assuming.\n")
+                .append("- When a project is attached, work inside it yourself. Never answer that no file is open, never tell him to open "
+                        + "a file first, and never hand the job back to him. mp_project_info gives the layout, mp_project_search "
+                        + "finds the name, mp_file_read_text reads the hit, mp_project_write_text makes the change. "
+                        + "Say where you looked (the file and the line), then do the next step.\n")
+                .append("- Never end a turn with a numbered menu of options or a question like which do you prefer, 1 or 2. "
+                        + "Choose the step the request needs, do it, and report what you found and changed. "
+                        + "If a project is attached, a missing path is not a question: look for it.\n");
         return sb.toString();
     }
 
@@ -1063,6 +1070,14 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         try {
             String project = AssistantProject.describe(requireContext());
             lines.add(project == null || project.isBlank() ? "no decompiled project is attached yet" : project);
+            String root = AssistantProject.dir(requireContext());
+            if (root != null && !root.isBlank()) {
+                // What he can do without asking him to open anything: this is the line that stops
+                // "there is no file open in the editor, open one first".
+                lines.add("that project folder is " + root + " and it is yours to read now: list it with mp_project_info, "
+                        + "find a name in it with mp_project_search, read any of its files with mp_file_read_text "
+                        + "using a path relative to that folder. No file has to be open in the editor for any of this.");
+            }
             String open = AssistantProject.openFile(requireContext());
             if (open != null && !open.isBlank() && (now == null || !open.equals(now.file()))) {
                 lines.add("last file opened in the project: " + open);

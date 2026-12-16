@@ -51,6 +51,16 @@ public final class McpFileTools {
             throw new McpJson.McpToolException("Missing path parameter");
         }
         File file = ctx.policy.resolve(normalized);
+        // A path relative to the attached project is what the assistant naturally holds
+        // (smali/com/example/Foo.smali), so accept it instead of making it type the root out.
+        // Only when the home-relative reading finds nothing: a real path always wins.
+        if (!file.exists() && !new File(normalized).isAbsolute()) {
+            String project = io.github.abdurazaaqmohammed.agent.AssistantProject.dir(ctx.context);
+            if (project != null && !project.isEmpty()) {
+                File inside = ctx.policy.resolve(new File(project, normalized).getPath());
+                if (inside.exists()) file = inside;
+            }
+        }
         String canonical;
         try {
             canonical = file.getCanonicalPath();
@@ -190,7 +200,10 @@ public final class McpFileTools {
      */
     public JsonObject readOpenFile(JsonObject args) throws McpJson.McpToolException {
         if (!io.github.abdurazaaqmohammed.agent.OpenFileBridge.has()) {
-            throw new McpJson.McpToolException("No file is open in an editor right now. Open the file first, then read it.");
+            throw new McpJson.McpToolException("No file is open in an editor, so there is nothing to read here. "
+                    + "Do not ask the user to open one: if a project is attached, read it directly - "
+                    + "mp_project_info lists it, mp_project_search finds a name in it, and mp_file_read_text reads "
+                    + "a file with a path relative to the project folder.");
         }
         String text = io.github.abdurazaaqmohammed.agent.OpenFileBridge.text();
         String name = io.github.abdurazaaqmohammed.agent.OpenFileBridge.name();

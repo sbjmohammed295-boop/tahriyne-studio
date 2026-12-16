@@ -64,7 +64,9 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
     public AssistantContext assistantContext() {
         String project = decodedProject;
         if (project == null) return null;
-        return new AssistantContext(project, null, null, 0, 0, 0, getString(R.string.decompile_title),
+        // The project is not an open file: it is a folder the assistant may read, list and search.
+        // Saying it is "the open file" made the assistant ask him to open one.
+        return new AssistantContext(null, null, null, 0, 0, 0, getString(R.string.decompile_title),
                 null, project);
     }
 
@@ -390,7 +392,13 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
                         runButton.setEnabled(selectedApk() != null);
                         rebuildButton.setEnabled(false);   // a partial project must not be rebuilt
                         decodedProject = partial.getPath();
-                        status.setText(getString(R.string.decompile_partial, f, done, total, why));
+                        // A partial project is still a project: the assistant must be able to read it,
+                        // and the kind says plainly how far the smali got.
+                        AssistantProject.set(DecompileEngineActivity.this, partial, in.getPath(), f);
+                        AssistantProject.setKind(DecompileEngineActivity.this,
+                                "smali project, partial: smali stopped at dex " + done + " of " + total);
+                        status.setText(getString(R.string.decompile_partial, f, done, total, why)
+                                + "\n" + getString(R.string.decompile_assistant_knows));
                         result.setText(getString(R.string.decompile_out, partial.getPath()));
                         openButton.setVisibility(View.VISIBLE);
                     });
@@ -403,7 +411,12 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
                     runButton.setEnabled(true);
                     rebuildButton.setEnabled(true);
                     decodedProject = outDir.getPath();
+                    // Hand the project to the assistant at the moment it exists, so his next message
+                    // about it needs no path and no file open in the editor.
+                    AssistantProject.set(DecompileEngineActivity.this, outDir, in.getPath(), f);
+                    AssistantProject.setKind(DecompileEngineActivity.this, "smali project");
                     status.setText(getString(R.string.decompile_done, f, sm)
+                            + "\n" + getString(R.string.decompile_assistant_knows)
                             + (besideTheApk ? "" : "\n" + getString(R.string.decompile_out_fallback)));
                     result.setText(getString(R.string.decompile_out, outDir.getPath()));
                     openButton.setVisibility(View.VISIBLE);
