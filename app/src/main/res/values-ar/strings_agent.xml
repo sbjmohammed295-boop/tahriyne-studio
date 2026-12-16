@@ -220,6 +220,12 @@
     <string name="decompile_ready">جاهز: %1$s. اضغط فكّك الآن.</string>
     <string name="decompile_not_apk">هذا ليس ملفاً قابلاً للقراءة: %1$s</string>
     <string name="decompile_open_project">افتح المشروع المفكوك</string>
+    <string name="decompile_rebuilding">جارٍ إعادة تركيب المشروع إلى APK...</string>
+    <string name="decompile_signing">جارٍ توقيع الـ APK المعاد تركيبه...</string>
+    <string name="decompile_signed_apk">أُعيد تركيبه ووُقّع: %1$s (%2$d بايت)</string>
+    <string name="decompile_no_smali">المحرك لم يُنتج أي صنف smali، لذلك لم يُعد تركيب أي شيء.</string>
+    <string name="decompile_rebuild">ركّب ووقّع الـ APK</string>
+    <string name="decompile_need_project">فكّك ملف APK أولاً.</string>
     <string name="decompile_title">المفكِّك</string>
     <string name="decompile_sub">حوّل ملف APK إلى مشروع مقروء: الموارد وsmali على الهاتف، وجافا لصنف واحد عند الحاجة.</string>
     <string name="decompile_hint">مسار ملف APK</string>

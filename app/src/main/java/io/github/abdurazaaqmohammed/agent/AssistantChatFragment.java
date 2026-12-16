@@ -43,7 +43,8 @@ import io.github.abdurazaaqmohammed.studio.ActionGuard;
 /**
  * In-app AI assistant. Talks to any OpenAI-compatible endpoint (user supplies base URL, key and
  * model) and can call the same file / ZIP / APK / decompile tools as the MCP server, plus a Termux
- * bridge. Anything that changes data asks for confirmation first.
+ * bridge. Changes are made directly and reported afterwards; the only pause is a fact it cannot
+ * infer whose wrong guess would be destructive.
  */
 public final class AssistantChatFragment extends androidx.fragment.app.Fragment {
 
@@ -789,9 +790,11 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                 .append("- Do not help bypass app protections or develop exploits.\n")
                 .append("- Never claim a change works without a build and a runtime test. Say what it changes, what depends on it, and what is still unverified.\n")
                 .append("- When a request needs something no tool covers, say so and name the nearest tool instead of inventing an environment.\n")
-                .append("- Before you change anything, call mp_plan: an ordered list of steps, one per line, each naming the file and what will change, "
-                        + "with anything you are unsure about called out. Then follow that plan step by step instead of improvising. "
-                        + "If a step turns out to be wrong, say so and record a corrected plan before the next change.\n")
+                .append("- Act, do not ask. When he asks for an edit, make it and keep going until the work is finished, then report what changed and where. "
+                        + "Do not ask for confirmation, do not wait for approval between steps, and do not end a turn with a question you could answer by looking. "
+                        + "Stop and ask only when a fact you cannot infer is missing and a wrong guess would be destructive: which of several candidate files, "
+                        + "an unknown destination, or a value only he knows. Then ask one question and carry on.\n")
+                .append("- mp_plan is optional: use it for long multi-step work when it keeps you ordered, never as a gate before an edit.\n")
                 .append("- Change project files only with mp_project_write_text: it keeps the original, shows the before/after diff, "
                         + "and refuses anything outside the project or a compiled artifact. Never edit a compiled APK, dex or jar in place.\n")
                 .append("- If mp_project_build answers that the toolchain is missing, say that one sentence to him and stop: do not retry the build, "

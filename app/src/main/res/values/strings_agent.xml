@@ -215,6 +215,12 @@
     <string name="decompile_ready">Ready: %1$s. Press decompile now.</string>
     <string name="decompile_not_apk">That is not a readable file: %1$s</string>
     <string name="decompile_open_project">Open the decoded project</string>
+    <string name="decompile_rebuilding">Rebuilding the project into an APK...</string>
+    <string name="decompile_signing">Signing the rebuilt APK...</string>
+    <string name="decompile_signed_apk">Rebuilt and signed: %1$s (%2$d bytes)</string>
+    <string name="decompile_no_smali">The engine produced no smali classes, so nothing was rebuilt.</string>
+    <string name="decompile_rebuild">Rebuild and sign the APK</string>
+    <string name="decompile_need_project">Decompile an APK first.</string>
     <string name="decompile_title">Decompile engine</string>
     <string name="decompile_sub">Turn an APK into a readable project: resources and smali on the phone, Java per class when you need it.</string>
     <string name="decompile_hint">Path to the APK</string>

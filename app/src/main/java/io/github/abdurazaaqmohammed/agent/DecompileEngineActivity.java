@@ -55,6 +55,7 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
     private MaterialButton runButton;
     private MaterialButton javaButton;
     private MaterialButton openButton;
+    private MaterialButton rebuildButton;
     private final ExecutorService exec = Executors.newSingleThreadExecutor();
     /** The project this screen last produced, so the assistant knows what it is looking at. */
     private volatile String decodedProject;
@@ -116,7 +117,7 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
         runButton = new MaterialButton(this);
         runButton.setText(R.string.decompile_run);
         runButton.setEnabled(false);
-        runButton.setOnClickListener(v -> run());
+        runButton.setOnClickListener(v -> decompile());
         root.addView(runButton);
 
         TextView javaNote = new TextView(this);
@@ -138,6 +139,12 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
         javaButton.setEnabled(false);
         javaButton.setOnClickListener(v -> javaForClass());
         root.addView(javaButton);
+
+        rebuildButton = new MaterialButton(this);
+        rebuildButton.setText(R.string.decompile_rebuild);
+        rebuildButton.setEnabled(false);
+        rebuildButton.setOnClickListener(v -> rebuild());
+        root.addView(rebuildButton);
 
         openButton = new MaterialButton(this);
         openButton.setText(R.string.decompile_open_project);
@@ -275,8 +282,8 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
         return target;
     }
 
-    /** Resources plus smali: the route that works on the phone itself. */
-    private void run() {
+    /** One button, one job: decode the APK into smali plus resources. */
+    private void decompile() {
         final File in = inputFile();
         if (in == null) return;
         final File outDir = resolveOutDir(in);
@@ -289,19 +296,11 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
         exec.execute(() -> {
             final StringBuilder errors = new StringBuilder();
             try {
-                // Framework for the APK being decoded, clamped to the ones bundled with the app.
                 int api = targetSdkOf(in);
                 api = Math.max(io.github.abdurazaaqmohammed.feature.apk.FrameworkExtractor.MIN_API,
                         Math.min(io.github.abdurazaaqmohammed.feature.apk.FrameworkExtractor.MAX_API, api));
                 io.github.abdurazaaqmohammed.feature.apk.FrameworkExtractor.ensureFrameworkExtracted(this, api);
-                com.reandroid.apk.APKLogger logger = new com.reandroid.apk.APKLogger() {
-                    @Override public void logMessage(String msg) { }
-                    @Override public void logError(String msg, Throwable tr) {
-                        if (msg != null) errors.append(msg).append('\n');
-                        if (tr != null) errors.append(tr.toString()).append('\n');
-                    }
-                    @Override public void logVerbose(String msg) { }
-                };
+                com.reandroid.apk.APKLogger logger = engineLogger(errors);
                 com.reandroid.apkeditor.decompile.DecompileOptions options =
                         new com.reandroid.apkeditor.decompile.DecompileOptions();
                 options.inputFile = in;
@@ -309,13 +308,15 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
                 options.frameworkVersion = api;
                 options.type = com.reandroid.apkeditor.decompile.DecompileOptions.TYPE_XML;
                 options.dexLib = com.reandroid.apkeditor.decompile.DecompileOptions.DEX_LIB_INTERNAL;
-                options.dex = false;          // false means decode dex to smali; true would keep raw dex
+                options.dex = false;          // false means decode dex to smali; true keeps raw dex
                 options.noDexDebug = true;
                 options.keepResPath = true;
                 options.splitJson = true;
                 options.validateResDir = true;
                 options.force = true;
-                options.loadDex = 3;
+                // APKEditor copies dex files raw instead of disassembling them when the APK has more
+                // dex files than loadDex, which is why a multi-dex APK produced no smali at all.
+                options.loadDex = 64;
                 com.reandroid.apkeditor.decompile.Decompiler decompiler =
                         options.newCommandExecutor(logger);
                 decompiler.setEnableLog(true);
@@ -324,98 +325,112 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
                 int files = countFiles(outDir);
                 int smali = countFiles(new File(outDir, "smali"));
                 writeNotice(outDir);
+                if (smali == 0) throw new java.io.IOException(getString(R.string.decompile_no_smali));
                 final int f = files;
-                final int s = smali;
+                final int sm = smali;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
                     runButton.setEnabled(true);
+                    rebuildButton.setEnabled(true);
                     decodedProject = outDir.getPath();
-                    status.setText(getString(R.string.decompile_done, f, s)
+                    status.setText(getString(R.string.decompile_done, f, sm)
                             + (besideTheApk ? "" : "\n" + getString(R.string.decompile_out_fallback)));
                     result.setText(getString(R.string.decompile_out, outDir.getPath()));
                     openButton.setVisibility(View.VISIBLE);
                 });
             } catch (Throwable t) {
-                AgentLog.logThrowable(this, "decompile", t);
+                fail("decompile", t, errors, besideTheApk);
+            }
+        });
+    }
+
+    /** The second button: rebuild the decoded project into a signed, installable APK. */
+    private void rebuild() {
+        final String project = decodedProject;
+        if (project == null) {
+            status.setText(R.string.decompile_need_project);
+            return;
+        }
+        final File outDir = new File(project);
+        String dirName = outDir.getName();
+        final String base = baseName(dirName.endsWith("_decoded")
+                ? dirName.substring(0, dirName.length() - "_decoded".length()) : dirName);
+        status.setText(R.string.decompile_rebuilding);
+        rebuildButton.setEnabled(false);
+        exec.execute(() -> {
+            final StringBuilder errors = new StringBuilder();
+            try {
+                com.reandroid.apk.APKLogger logger = engineLogger(errors);
+                File rebuilt = new File(outDir.getParentFile(), base + "_rebuilt.apk");
+                if (rebuilt.exists() && !rebuilt.delete()) throw new java.io.IOException("cannot replace " + rebuilt);
+                com.reandroid.apkeditor.compile.BuildOptions build =
+                        new com.reandroid.apkeditor.compile.BuildOptions();
+                build.type = com.reandroid.apkeditor.compile.BuildOptions.TYPE_XML;
+                build.extractNativeLibs = "manifest";
+                build.dexLib = com.reandroid.apkeditor.compile.BuildOptions.DEX_LIB_INTERNAL;
+                build.validateResDir = true;
+                build.noCache = false;
+                build.dexProfile = false;
+                build.resDirName = null;
+                build.inputFile = outDir;
+                build.outputFile = rebuilt;
+                new com.reandroid.apkeditor.compile.Builder(build, logger).runCommand();
+
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) status.setText(R.string.decompile_signing);
+                });
+                File signed = new File(outDir.getParentFile(), base + "_rebuilt_signed.apk");
+                if (signed.exists() && !signed.delete()) throw new java.io.IOException("cannot replace " + signed);
+                new io.github.abdurazaaqmohammed.feature.apk.SignWrapper(
+                        io.github.abdurazaaqmohammed.util.io.FileUtils.getDebugKeystore(this),
+                        "android", true, true, true, false).signApk(rebuilt, signed);
+                final long signedSize = signed.length();
+                runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    rebuildButton.setEnabled(true);
+                    status.setText(getString(R.string.decompile_signed_apk, signed.getPath(), signedSize));
+                    result.setText(getString(R.string.decompile_out, outDir.getPath())
+                            + "\n" + getString(R.string.decompile_out, signed.getPath()));
+                });
+            } catch (Throwable t) {
+                AgentLog.logThrowable(this, "rebuild", t);
                 String msg = t.getMessage() == null ? t.toString() : t.getMessage();
                 if (errors.length() > 0) msg = msg + "\n" + errors.toString().trim();
                 final String shown = msg;
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;
-                    runButton.setEnabled(true);
+                    rebuildButton.setEnabled(true);
                     status.setText(getString(R.string.decompile_failed, shown));
-                    if (!besideTheApk && io.github.abdurazaaqmohammed.util.io.FileUtils.doesNotHaveStoragePerm(this)) {
-                        offerAllFilesAccess();
-                    }
                 });
             }
         });
     }
 
-    /** A folder the engine can actually write into, with a clear fallback when shared storage refuses. */
-    private File resolveOutDir(File apk) {
-        String base = baseName(apk.getName());
-        if (apk.getParentFile() != null) {
-            File beside = new File(apk.getParentFile(), base + "_decoded");
-            if (canWriteInto(beside)) return beside;
-        }
-        File appFolder = new File(io.github.abdurazaaqmohammed.util.io.StorageNames.activeBase(this), "decoded/" + base);
-        if (canWriteInto(appFolder)) return appFolder;
-        File priv = new File(getFilesDir(), "decoded/" + base);
-        canWriteInto(priv);
-        return priv;
-    }
-
-    private static boolean canWriteInto(File dir) {
-        try {
-            if (!dir.isDirectory() && !dir.mkdirs()) return false;
-            File probe = new File(dir, ".write-probe");
-            try (OutputStream out = new FileOutputStream(probe)) {
-                out.write(1);
+    private com.reandroid.apk.APKLogger engineLogger(final StringBuilder errors) {
+        return new com.reandroid.apk.APKLogger() {
+            @Override public void logMessage(String msg) { }
+            @Override public void logError(String msg, Throwable tr) {
+                if (msg != null) errors.append(msg).append('\n');
+                if (tr != null) errors.append(tr.toString()).append('\n');
             }
-            //noinspection ResultOfMethodCallIgnored
-            probe.delete();
-            return true;
-        } catch (Exception e) {
-            return false;
-        }
+            @Override public void logVerbose(String msg) { }
+        };
     }
 
-    private void offerAllFilesAccess() {
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.decompile_perm_title)
-                .setMessage(R.string.decompile_perm_note)
-                .setPositiveButton(R.string.decompile_grant, (d, w) -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                        try {
-                            Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                    Uri.parse("package:" + getPackageName()));
-                            startActivity(intent);
-                        } catch (Exception ignored) {
-                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
-                        }
-                    }
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-    }
-
-    /** The APK's own target SDK, so the right bundled framework is loaded for its resource ids. */
-    private int targetSdkOf(File apk) {
-        try {
-            android.content.pm.PackageInfo info = getPackageManager()
-                    .getPackageArchiveInfo(apk.getAbsolutePath(), 0);
-            if (info != null && info.applicationInfo != null && info.applicationInfo.targetSdkVersion > 0) {
-                return info.applicationInfo.targetSdkVersion;
+    private void fail(String tag, Throwable t, StringBuilder errors, boolean besideTheApk) {
+        AgentLog.logThrowable(this, tag, t);
+        String msg = t.getMessage() == null ? t.toString() : t.getMessage();
+        if (errors.length() > 0) msg = msg + "\n" + errors.toString().trim();
+        final String shown = msg;
+        runOnUiThread(() -> {
+            if (isFinishing() || isDestroyed()) return;
+            runButton.setEnabled(selectedApk() != null);
+            rebuildButton.setEnabled(decodedProject != null);
+            status.setText(getString(R.string.decompile_failed, shown));
+            if (!besideTheApk && io.github.abdurazaaqmohammed.util.io.FileUtils.doesNotHaveStoragePerm(this)) {
+                offerAllFilesAccess();
             }
-        } catch (Exception ignored) {
-        }
-        return io.github.abdurazaaqmohammed.feature.apk.FrameworkVersions.DEFAULT_FRAMEWORK_API;
-    }
-
-    private static String baseName(String name) {
-        int dot = name.lastIndexOf('.');
-        return dot > 0 ? name.substring(0, dot) : name;
+        });
     }
 
     /** Java for one class, through jadx, only when asked for. */
@@ -536,6 +551,71 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
             out.write(body.getBytes("UTF-8"));
         } catch (Exception ignored) {
         }
+    }
+
+    /** A folder the engine can actually write into, with a clear fallback when shared storage refuses. */
+    private File resolveOutDir(File apk) {
+        String base = baseName(apk.getName());
+        if (apk.getParentFile() != null) {
+            File beside = new File(apk.getParentFile(), base + "_decoded");
+            if (canWriteInto(beside)) return beside;
+        }
+        File appFolder = new File(io.github.abdurazaaqmohammed.util.io.StorageNames.activeBase(this), "decoded/" + base);
+        if (canWriteInto(appFolder)) return appFolder;
+        File priv = new File(getFilesDir(), "decoded/" + base);
+        canWriteInto(priv);
+        return priv;
+    }
+
+    private static boolean canWriteInto(File dir) {
+        try {
+            if (!dir.isDirectory() && !dir.mkdirs()) return false;
+            File probe = new File(dir, ".write-probe");
+            try (OutputStream out = new FileOutputStream(probe)) {
+                out.write(1);
+            }
+            //noinspection ResultOfMethodCallIgnored
+            probe.delete();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void offerAllFilesAccess() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.decompile_perm_title)
+                .setMessage(R.string.decompile_perm_note)
+                .setPositiveButton(R.string.decompile_grant, (d, w) -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                    Uri.parse("package:" + getPackageName())));
+                        } catch (Exception ignored) {
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                        }
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** The APK's own target SDK, so the right bundled framework is loaded for its resource ids. */
+    private int targetSdkOf(File apk) {
+        try {
+            android.content.pm.PackageInfo info = getPackageManager()
+                    .getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            if (info != null && info.applicationInfo != null && info.applicationInfo.targetSdkVersion > 0) {
+                return info.applicationInfo.targetSdkVersion;
+            }
+        } catch (Exception ignored) {
+        }
+        return io.github.abdurazaaqmohammed.feature.apk.FrameworkVersions.DEFAULT_FRAMEWORK_API;
+    }
+
+    private static String baseName(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
     }
 
     private int dp(int v) {
