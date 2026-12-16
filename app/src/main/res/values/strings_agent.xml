@@ -207,6 +207,14 @@
     <string name="manifest_resumed">Continuing the edited working copy of this APK. The original file is untouched; build to get a signed APK.</string>
     <string name="manifest_saved_where">Saved into the working copy:\n%1$s\nThe original APK is unchanged. Build it to get a signed APK.</string>
     <string name="sig_default_key_missing">No signing key available: %1$s\nPick a keystore in the signature dialog, or create a new key there, then sign again.</string>
+    <string name="decompile_copying">Copying the picked file into the app first...</string>
+    <string name="decompile_out_fallback">The folder holding the APK is not writable, so the project was written in the app folder shown below.</string>
+    <string name="decompile_perm_title">All files access</string>
+    <string name="decompile_perm_note">Android did not allow writing next to the APK because this app has no all-files access. The project was saved in the app folder instead. Grant access to write beside the APK next time.</string>
+    <string name="decompile_grant">Open the setting</string>
+    <string name="decompile_ready">Ready: %1$s. Press decompile now.</string>
+    <string name="decompile_not_apk">That is not a readable file: %1$s</string>
+    <string name="decompile_open_project">Open the decoded project</string>
     <string name="decompile_title">Decompile engine</string>
     <string name="decompile_sub">Turn an APK into a readable project: resources and smali on the phone, Java per class when you need it.</string>
     <string name="decompile_hint">Path to the APK</string>

@@ -62,6 +62,32 @@ public final class StorageNames {
         return activeBase(context).getPath();
     }
 
+    /**
+     * Rewrites saved absolute paths that still point inside the old folder, so a project or home
+     * folder the user (or the assistant) configured before the rename keeps resolving afterwards.
+     */
+    public static void migrateSavedPaths(Context context) {
+        try {
+            String legacyPrefix = legacy().getAbsolutePath();
+            String activePrefix = activeBase(context).getAbsolutePath();
+            if (legacyPrefix.equals(activePrefix)) return;
+            android.content.SharedPreferences prefs =
+                    androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
+            android.content.SharedPreferences.Editor editor = prefs.edit();
+            boolean changed = false;
+            for (String key : new String[]{"app_path_dir", "apk_extract_dir", "logs_dir", "mcp_home"}) {
+                String value = prefs.getString(key, null);
+                if (value == null) continue;
+                String trimmed = value.trim();
+                if (!trimmed.equals(legacyPrefix) && !trimmed.startsWith(legacyPrefix + "/")) continue;
+                editor.putString(key, activePrefix + trimmed.substring(legacyPrefix.length()));
+                changed = true;
+            }
+            if (changed) editor.apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** True when the app is still working inside the old folder because it could not be renamed. */
     public static boolean usingLegacy(Context context) {
         return LEGACY_FOLDER.equals(activeBase(context).getName());

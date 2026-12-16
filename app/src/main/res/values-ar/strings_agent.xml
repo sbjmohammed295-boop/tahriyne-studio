@@ -212,6 +212,14 @@
     <string name="manifest_resumed">جارٍ متابعة النسخة العاملة المعدّلة من هذا الملف. الملف الأصلي كما هو؛ استخدم البناء للحصول على APK موقّع.</string>
     <string name="manifest_saved_where">تم الحفظ في النسخة العاملة:\n%1$s\nالملف الأصلي لم يتغيّر. ابنِ النسخة للحصول على APK موقّع.</string>
     <string name="sig_default_key_missing">لا يوجد مفتاح توقيع متاح: %1$s\nاختر ملف keystore من نافذة التوقيع أو أنشئ مفتاحاً جديداً هناك، ثم وقّع مرة أخرى.</string>
+    <string name="decompile_copying">جارٍ نسخ الملف المختار إلى التطبيق أولاً...</string>
+    <string name="decompile_out_fallback">مجلد ملف APK غير قابل للكتابة، فحُفظ المشروع في مجلد التطبيق الظاهر أدناه.</string>
+    <string name="decompile_perm_title">الوصول لكل الملفات</string>
+    <string name="decompile_perm_note">لم يسمح أندرويد بالكتابة بجانب ملف APK لأن التطبيق لا يملك الوصول لكل الملفات، فحُفظ المشروع في مجلد التطبيق. امنح الوصول لتكتب بجانب الملف في المرة القادمة.</string>
+    <string name="decompile_grant">افتح الإعداد</string>
+    <string name="decompile_ready">جاهز: %1$s. اضغط فكّك الآن.</string>
+    <string name="decompile_not_apk">هذا ليس ملفاً قابلاً للقراءة: %1$s</string>
+    <string name="decompile_open_project">افتح المشروع المفكوك</string>
     <string name="decompile_title">المفكِّك</string>
     <string name="decompile_sub">حوّل ملف APK إلى مشروع مقروء: الموارد وsmali على الهاتف، وجافا لصنف واحد عند الحاجة.</string>
     <string name="decompile_hint">مسار ملف APK</string>

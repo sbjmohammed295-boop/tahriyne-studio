@@ -2,8 +2,13 @@ package io.github.abdurazaaqmohammed.agent;
 
 import android.content.ClipData;
 import android.content.ClipboardManager;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
+import android.database.Cursor;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.OpenableColumns;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.InputType;
@@ -14,6 +19,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import androidx.appcompat.app.AlertDialog;
 
 import com.google.android.material.button.MaterialButton;
 
@@ -39,7 +46,7 @@ import io.github.abdurazaaqmohammed.ui.common.base.BaseActivity;
  * already ships; it is the route that works on a phone without a desktop toolchain. Java is a
  * separate, per-class step through jadx, because a whole-project Java pass is slow on a phone.</p>
  */
-public class DecompileEngineActivity extends BaseActivity {
+public class DecompileEngineActivity extends BaseActivity implements AssistantContext.Source {
 
     private EditText pathField;
     private EditText classField;
@@ -47,7 +54,18 @@ public class DecompileEngineActivity extends BaseActivity {
     private TextView result;
     private MaterialButton runButton;
     private MaterialButton javaButton;
+    private MaterialButton openButton;
     private final ExecutorService exec = Executors.newSingleThreadExecutor();
+    /** The project this screen last produced, so the assistant knows what it is looking at. */
+    private volatile String decodedProject;
+
+    @Override
+    public AssistantContext assistantContext() {
+        String project = decodedProject;
+        if (project == null) return null;
+        return new AssistantContext(project, null, null, 0, 0, 0, getString(R.string.decompile_title),
+                null, project);
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -97,6 +115,7 @@ public class DecompileEngineActivity extends BaseActivity {
 
         runButton = new MaterialButton(this);
         runButton.setText(R.string.decompile_run);
+        runButton.setEnabled(false);
         runButton.setOnClickListener(v -> run());
         root.addView(runButton);
 
@@ -116,8 +135,21 @@ public class DecompileEngineActivity extends BaseActivity {
 
         javaButton = new MaterialButton(this);
         javaButton.setText(R.string.decompile_java_run);
+        javaButton.setEnabled(false);
         javaButton.setOnClickListener(v -> javaForClass());
         root.addView(javaButton);
+
+        openButton = new MaterialButton(this);
+        openButton.setText(R.string.decompile_open_project);
+        openButton.setVisibility(View.GONE);
+        openButton.setOnClickListener(v -> {
+            String project = decodedProject;
+            if (project == null) return;
+            Intent i = new Intent(this, ProjectBrowserActivity.class);
+            i.putExtra("dir", project);
+            startActivity(i);
+        });
+        root.addView(openButton);
 
         status = new TextView(this);
         status.setTextSize(13f);
@@ -145,6 +177,33 @@ public class DecompileEngineActivity extends BaseActivity {
         ScrollView scroll = new ScrollView(this);
         scroll.addView(root);
         setContentView(scroll);
+
+        pathField.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(android.text.Editable s) { refreshSelection(); }
+        });
+        refreshSelection();
+    }
+
+    /** The picked or typed APK is the one state the screen reads; the buttons and status follow it. */
+    private void refreshSelection() {
+        File selected = selectedApk();
+        runButton.setEnabled(selected != null);
+        javaButton.setEnabled(selected != null);
+        if (selected == null) {
+            status.setText(R.string.decompile_idle);
+            return;
+        }
+        status.setText(getString(R.string.decompile_ready, selected.getName()));
+    }
+
+    /** The selected APK, or null when the field is empty or does not point at a readable file. */
+    private File selectedApk() {
+        String path = pathField.getText().toString().trim();
+        if (path.isEmpty()) return null;
+        File file = new File(path);
+        return file.isFile() ? file : null;
     }
 
     private void pickApk() {
@@ -157,26 +216,84 @@ public class DecompileEngineActivity extends BaseActivity {
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
         if (requestCode != 51 || resultCode != RESULT_OK || data == null || data.getData() == null) return;
-        String path = data.getData().getPath();
+        final Uri uri = data.getData();
+        // A picker usually hands back a content:// URI whose getPath() is not a file path at all
+        // (for example /document/primary:Download/app.apk), so copy the stream to a real file.
+        if ("content".equals(uri.getScheme())) {
+            status.setText(R.string.decompile_copying);
+            exec.execute(() -> {
+                try {
+                    File copy = copyToCache(uri);
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        pathField.setText(copy.getAbsolutePath());
+                        refreshSelection();
+                    });
+                } catch (Throwable t) {
+                    AgentLog.logThrowable(this, "decompile_pick", t);
+                    final String msg = t.getMessage() == null ? t.toString() : t.getMessage();
+                    runOnUiThread(() -> status.setText(getString(R.string.decompile_failed, msg)));
+                }
+            });
+            return;
+        }
+        String path = uri.getPath();
         if (path == null) {
             Toast.makeText(this, R.string.decompile_pick_failed, Toast.LENGTH_LONG).show();
             return;
         }
         pathField.setText(path);
+        refreshSelection();
+    }
+
+    /** Copies a picked document into app storage so the engine has a real path to read. */
+    private File copyToCache(Uri uri) throws Exception {
+        String name = "picked.apk";
+        ContentResolver resolver = getContentResolver();
+        try (Cursor cursor = resolver.query(uri, null, null, null, null)) {
+            if (cursor != null && cursor.moveToFirst()) {
+                int index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (index >= 0) {
+                    String found = cursor.getString(index);
+                    if (found != null && !found.trim().isEmpty()) name = found.trim();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        File dir = new File(getCacheDir(), "decompile-input");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new java.io.IOException("cannot create " + dir);
+        File target = new File(dir, name);
+        try (InputStream in = resolver.openInputStream(uri)) {
+            if (in == null) throw new java.io.IOException("cannot open the picked file");
+            try (OutputStream out = new FileOutputStream(target)) {
+                byte[] buffer = new byte[16384];
+                int read;
+                while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+            }
+        }
+        if (target.length() == 0) throw new java.io.IOException("the picked file is empty");
+        return target;
     }
 
     /** Resources plus smali: the route that works on the phone itself. */
     private void run() {
         final File in = inputFile();
         if (in == null) return;
-        final File outDir = outputDir(in);
+        final File outDir = resolveOutDir(in);
+        final boolean besideTheApk = outDir.getParentFile() != null
+                && in.getParentFile() != null
+                && outDir.getParentFile().equals(in.getParentFile());
         status.setText(R.string.decompile_running);
         runButton.setEnabled(false);
+        result.setText("");
         exec.execute(() -> {
+            final StringBuilder errors = new StringBuilder();
             try {
-                int api = io.github.abdurazaaqmohammed.feature.apk.FrameworkVersions.DEFAULT_FRAMEWORK_API;
+                // Framework for the APK being decoded, clamped to the ones bundled with the app.
+                int api = targetSdkOf(in);
+                api = Math.max(io.github.abdurazaaqmohammed.feature.apk.FrameworkExtractor.MIN_API,
+                        Math.min(io.github.abdurazaaqmohammed.feature.apk.FrameworkExtractor.MAX_API, api));
                 io.github.abdurazaaqmohammed.feature.apk.FrameworkExtractor.ensureFrameworkExtracted(this, api);
-                final StringBuilder errors = new StringBuilder();
                 com.reandroid.apk.APKLogger logger = new com.reandroid.apk.APKLogger() {
                     @Override public void logMessage(String msg) { }
                     @Override public void logError(String msg, Throwable tr) {
@@ -210,19 +327,95 @@ public class DecompileEngineActivity extends BaseActivity {
                 final int f = files;
                 final int s = smali;
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     runButton.setEnabled(true);
-                    status.setText(getString(R.string.decompile_done, f, s));
+                    decodedProject = outDir.getPath();
+                    status.setText(getString(R.string.decompile_done, f, s)
+                            + (besideTheApk ? "" : "\n" + getString(R.string.decompile_out_fallback)));
                     result.setText(getString(R.string.decompile_out, outDir.getPath()));
+                    openButton.setVisibility(View.VISIBLE);
                 });
             } catch (Throwable t) {
                 AgentLog.logThrowable(this, "decompile", t);
-                final String msg = t.getMessage() == null ? t.toString() : t.getMessage();
+                String msg = t.getMessage() == null ? t.toString() : t.getMessage();
+                if (errors.length() > 0) msg = msg + "\n" + errors.toString().trim();
+                final String shown = msg;
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     runButton.setEnabled(true);
-                    status.setText(getString(R.string.decompile_failed, msg));
+                    status.setText(getString(R.string.decompile_failed, shown));
+                    if (!besideTheApk && io.github.abdurazaaqmohammed.util.io.FileUtils.doesNotHaveStoragePerm(this)) {
+                        offerAllFilesAccess();
+                    }
                 });
             }
         });
+    }
+
+    /** A folder the engine can actually write into, with a clear fallback when shared storage refuses. */
+    private File resolveOutDir(File apk) {
+        String base = baseName(apk.getName());
+        if (apk.getParentFile() != null) {
+            File beside = new File(apk.getParentFile(), base + "_decoded");
+            if (canWriteInto(beside)) return beside;
+        }
+        File appFolder = new File(io.github.abdurazaaqmohammed.util.io.StorageNames.activeBase(this), "decoded/" + base);
+        if (canWriteInto(appFolder)) return appFolder;
+        File priv = new File(getFilesDir(), "decoded/" + base);
+        canWriteInto(priv);
+        return priv;
+    }
+
+    private static boolean canWriteInto(File dir) {
+        try {
+            if (!dir.isDirectory() && !dir.mkdirs()) return false;
+            File probe = new File(dir, ".write-probe");
+            try (OutputStream out = new FileOutputStream(probe)) {
+                out.write(1);
+            }
+            //noinspection ResultOfMethodCallIgnored
+            probe.delete();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void offerAllFilesAccess() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.decompile_perm_title)
+                .setMessage(R.string.decompile_perm_note)
+                .setPositiveButton(R.string.decompile_grant, (d, w) -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        try {
+                            Intent intent = new Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                    Uri.parse("package:" + getPackageName()));
+                            startActivity(intent);
+                        } catch (Exception ignored) {
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                        }
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** The APK's own target SDK, so the right bundled framework is loaded for its resource ids. */
+    private int targetSdkOf(File apk) {
+        try {
+            android.content.pm.PackageInfo info = getPackageManager()
+                    .getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            if (info != null && info.applicationInfo != null && info.applicationInfo.targetSdkVersion > 0) {
+                return info.applicationInfo.targetSdkVersion;
+            }
+        } catch (Exception ignored) {
+        }
+        return io.github.abdurazaaqmohammed.feature.apk.FrameworkVersions.DEFAULT_FRAMEWORK_API;
+    }
+
+    private static String baseName(String name) {
+        int dot = name.lastIndexOf('.');
+        return dot > 0 ? name.substring(0, dot) : name;
     }
 
     /** Java for one class, through jadx, only when asked for. */
@@ -234,7 +427,7 @@ public class DecompileEngineActivity extends BaseActivity {
             status.setText(R.string.decompile_class_need);
             return;
         }
-        final File outDir = new File(outputDir(in), "java_src");
+        final File outDir = new File(resolveOutDir(in), "java_src");
         status.setText(R.string.decompile_java_running);
         javaButton.setEnabled(false);
         exec.execute(() -> {
@@ -266,6 +459,7 @@ public class DecompileEngineActivity extends BaseActivity {
                 }
                 final File written = target;
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     javaButton.setEnabled(true);
                     status.setText(getString(R.string.decompile_java_done, written.getPath()));
                 });
@@ -273,6 +467,7 @@ public class DecompileEngineActivity extends BaseActivity {
                 AgentLog.logThrowable(this, "decompile_java", t);
                 final String msg = t.getMessage() == null ? t.toString() : t.getMessage();
                 runOnUiThread(() -> {
+                    if (isFinishing() || isDestroyed()) return;
                     javaButton.setEnabled(true);
                     status.setText(getString(R.string.decompile_failed, msg));
                 });
@@ -290,17 +485,10 @@ public class DecompileEngineActivity extends BaseActivity {
         }
         File in = new File(path);
         if (!in.isFile()) {
-            status.setText(R.string.decompile_need_apk);
+            status.setText(getString(R.string.decompile_not_apk, path));
             return null;
         }
         return in;
-    }
-
-    private static File outputDir(File apk) {
-        String name = apk.getName();
-        int dot = name.lastIndexOf('.');
-        String base = dot > 0 ? name.substring(0, dot) : name;
-        return new File(apk.getParentFile(), base + "_decoded");
     }
 
     private static List<File> extractDex(File apk, File into) throws Exception {
