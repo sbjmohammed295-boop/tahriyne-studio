@@ -17,6 +17,8 @@ import android.widget.Toast;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import androidx.appcompat.app.AlertDialog;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -231,41 +233,44 @@ public class ProjectBrowserActivity extends BaseActivity {
         return box;
     }
 
+    /** The search currently walking the project; a newer keystroke cancels it. */
+    private volatile java.util.concurrent.atomic.AtomicBoolean activeSearch;
+
     private void runSearch() {
         listScroll.setVisibility(View.GONE);
         searchScroll.setVisibility(View.VISIBLE);
         searchResults.removeAllViews();
         if (root == null) return;
-        final String q = query.toLowerCase(Locale.US);
+        final String q = query == null ? "" : query.trim();
+        if (q.isEmpty()) return;
+        java.util.concurrent.atomic.AtomicBoolean previous = activeSearch;
+        if (previous != null) previous.set(true);
+        final java.util.concurrent.atomic.AtomicBoolean cancel = new java.util.concurrent.atomic.AtomicBoolean(false);
+        activeSearch = cancel;
         TextView working = new TextView(this);
         working.setText(R.string.agent_project_searching);
         working.setTextSize(12f);
         searchResults.addView(working);
 
         new Thread(() -> {
-            final List<String[]> hits = new ArrayList<>();
-            List<File> all = new ArrayList<>();
-            collect(root, all);
-            for (File f : all) {
-                if (hits.size() >= MAX_SEARCH_HITS) break;
-                String rel = relative(f);
-                if (rel.toLowerCase(Locale.US).contains(q)) {
-                    hits.add(new String[]{rel, f.getPath(), getString(R.string.agent_project_hit_name)});
-                    continue;
-                }
-                if (!isText(f)) continue;
-                String line = firstMatchingLine(f, q);
-                if (line != null) hits.add(new String[]{rel, f.getPath(), line});
-            }
+            long started = android.os.SystemClock.elapsedRealtime();
+            final java.util.List<io.github.abdurazaaqmohammed.feature.search.DeepSearch.Hit> hits =
+                    io.github.abdurazaaqmohammed.feature.search.DeepSearch.searchProject(root, q, MAX_SEARCH_HITS, cancel);
+            final long elapsed = android.os.SystemClock.elapsedRealtime() - started;
+            if (cancel.get()) return;
             runOnUiThread(() -> {
+                if (cancel.get()) return;
                 searchResults.removeAllViews();
                 TextView head = new TextView(this);
-                head.setText(getString(R.string.agent_project_hits, hits.size()));
+                head.setText(getString(R.string.agent_project_hits_ranked, hits.size(), elapsed));
                 head.setTextSize(12f);
                 head.setAlpha(0.8f);
                 searchResults.addView(head);
-                for (String[] hit : hits) {
-                    searchResults.addView(row(hit[0], hit[2], v -> openFile(new File(hit[1]))));
+                for (io.github.abdurazaaqmohammed.feature.search.DeepSearch.Hit hit : hits) {
+                    String title = hit.line > 0 ? hit.display + ":" + hit.line : hit.display;
+                    String sub = io.github.abdurazaaqmohammed.feature.search.DeepSearch.label(hit.kind)
+                            + "  " + hit.context;
+                    searchResults.addView(row(title, sub, v -> openFile(new File(hit.path), hit.line)));
                 }
                 if (hits.isEmpty()) {
                     TextView none = new TextView(this);
@@ -275,48 +280,7 @@ public class ProjectBrowserActivity extends BaseActivity {
                     searchResults.addView(none);
                 }
             });
-        }).start();
-    }
-
-    private static void collect(File dir, List<File> out) {
-        File[] files = dir.listFiles();
-        if (files == null) return;
-        for (File f : files) {
-            if (f.isDirectory()) collect(f, out);
-            else out.add(f);
-            if (out.size() > 60000) return;
-        }
-    }
-
-    private static String firstMatchingLine(File f, String q) {
-        if (f.length() > MAX_EDIT_BYTES) return null;
-        try (FileInputStream in = new FileInputStream(f)) {
-            byte[] buf = new byte[(int) f.length()];
-            int n = 0;
-            while (n < buf.length) {
-                int r = in.read(buf, n, buf.length - n);
-                if (r <= 0) break;
-                n += r;
-            }
-            String text = new String(buf, 0, n, StandardCharsets.UTF_8);
-            int idx = text.toLowerCase(Locale.US).indexOf(q);
-            if (idx < 0) return null;
-            int start = text.lastIndexOf('\n', idx);
-            int end = text.indexOf('\n', idx);
-            if (start < 0) start = 0;
-            if (end < 0) end = text.length();
-            String line = text.substring(start, end).trim();
-            return line.length() > 140 ? line.substring(0, 140) + "..." : line;
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private static boolean isText(File f) {
-        String n = f.getName().toLowerCase(Locale.US);
-        return n.endsWith(".smali") || n.endsWith(".xml") || n.endsWith(".json") || n.endsWith(".txt")
-                || n.endsWith(".java") || n.endsWith(".properties") || n.endsWith(".yml") || n.endsWith(".yaml")
-                || n.endsWith(".mf") || n.endsWith(".rsa") || n.endsWith(".sf") || n.endsWith(".kt");
+        }, "project-search").start();
     }
 
     private String relative(File f) {
@@ -421,11 +385,19 @@ public class ProjectBrowserActivity extends BaseActivity {
         ask.setText(R.string.agent_project_ask_file);
         ask.setAllCaps(false);
         ask.setTextSize(12f);
+        // Leaving the dialog for the assistant used to drop the edit: the text lived only in
+        // this EditText and nothing wrote it back unless the Save button was tapped. Write it
+        // first, so asking about the code the user just changed asks about the changed code.
+        final boolean[] committed = {false};
+        final Runnable commit = () -> {
+            if (committed[0]) return;
+            committed[0] = true;
+            String now = editor.getText().toString();
+            if (!now.equals(text)) save(f, now);
+        };
         ask.setOnClickListener(v -> {
-            AssistantProject.setOpenFile(this, f.getPath());
-            android.content.Intent i = new android.content.Intent(this, AiAgentActivity.class);
-            i.putExtra(AiAgentActivity.EXTRA_ATTACH_FILE, f.getPath());
-            startActivity(i);
+            commit.run();
+            askAboutFile(f);
         });
         box.addView(ask);
 
@@ -440,13 +412,29 @@ public class ProjectBrowserActivity extends BaseActivity {
             editor.setSelection(Math.min(off, e.length()));
         }
 
-        new MaterialAlertDialogBuilder(this)
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this)
                 .setTitle(relative(f))
                 .setView(box)
-                .setPositiveButton(R.string.agent_project_save, (d, w) -> save(f, editor.getText().toString()))
-                .setNeutralButton(R.string.agent_project_ask_file, null)
+                .setPositiveButton(R.string.agent_project_save, (d, w) -> {
+                    committed[0] = true;
+                    save(f, editor.getText().toString());
+                })
+                .setNeutralButton(R.string.agent_project_ask_file, (d, w) -> {
+                    commit.run();
+                    askAboutFile(f);
+                })
                 .setNegativeButton(android.R.string.cancel, null)
-                .show();
+                .create();
+        // Back, a tap outside, or Cancel: keep the edit instead of throwing it away.
+        dialog.setOnDismissListener(d -> commit.run());
+        dialog.show();
+    }
+
+    private void askAboutFile(File f) {
+        AssistantProject.setOpenFile(this, f.getPath());
+        android.content.Intent i = new android.content.Intent(this, AiAgentActivity.class);
+        i.putExtra(AiAgentActivity.EXTRA_ATTACH_FILE, f.getPath());
+        startActivity(i);
     }
 
     private MaterialButton smallButton(int text) {

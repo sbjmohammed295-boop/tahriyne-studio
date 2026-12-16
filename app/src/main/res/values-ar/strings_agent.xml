@@ -93,6 +93,7 @@
     <string name="agent_project_empty">هذا المجلد فارغ.</string>
     <string name="agent_project_searching">جارٍ البحث...</string>
     <string name="agent_project_hits">%1$d نتيجة</string>
+    <string name="agent_project_hits_ranked">%1$d نتيجة خلال %2$d م.ث</string>
     <string name="agent_project_no_hits">لا شيء مطابق.</string>
     <string name="agent_project_hit_name">تطابق في الاسم</string>
     <string name="agent_project_too_big">الملف كبير جداً للتحرير هنا (الحد 4 ميغابايت).</string>

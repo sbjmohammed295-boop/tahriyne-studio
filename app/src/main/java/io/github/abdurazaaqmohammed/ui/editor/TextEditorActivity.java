@@ -295,7 +295,54 @@ public class TextEditorActivity extends BaseActivity implements UnifiedEditorFra
             t.document = f.getEditor().getText();
             t.readOnly = !f.getEditor().isEditable();
         }
+        autosavePlainTab();
         persistSession();
+    }
+
+    /** Above this size an autosave on the way out could stall the main thread; those tabs keep the session copy. */
+    private static final int AUTOSAVE_MAX_CHARS = 512 * 1024;
+
+    /**
+     * Writes the current tab to its own file when the editor is leaving the foreground.
+     *
+     * <p>An edit used to live only in the session JSON until the user pressed Save or
+     * accepted the exit prompt. If that session copy was ever missed (a keyed session file
+     * for another path, a cleared cache, the process killed before the write landed) the
+     * file came back exactly as it was before the edit. Only plain writable files are
+     * written here: a staged root or provider copy, an archive entry, or a tab the app
+     * cannot write still goes through its own save and write-back path.
+     */
+    private void autosavePlainTab() {
+        try {
+            UnifiedEditorFragment f = getFragment();
+            EditorTab t = getCurrentTab();
+            if (f == null || f.getEditor() == null || t == null) return;
+            if (!t.modified || !t.loaded || t.loading || t.loadFailed || t.readOnly) return;
+            if (t.axml || t.abx) return;
+            if (t.rootOriginalPath != null) return;
+            if (t.zipEntryPath != null && !t.zipEntryPath.isEmpty()) return;
+            if (t.file == null || !t.file.isFile() || !t.file.canWrite()) return;
+            if (!f.getEditor().isEditable()) return;
+            String text = f.getEditor().getText().toString();
+            if (text.length() > AUTOSAVE_MAX_CHARS) return;
+            TextFileEncoding encoding = t.textEncoding;
+            try {
+                encoding.validate(text);
+            } catch (IOException unrepresentable) {
+                return;
+            }
+            backupForSave(t.file, null);
+            try (OutputStream os = FileUtils.getOutputStream(t.file)) {
+                encoding.write(text, os);
+            }
+            t.content = text;
+            t.modified = false;
+            t.exportedCopyPath = null;
+            t.readEncoding = encoding;
+            updateTabsList();
+        } catch (Exception ignored) {
+            // A failed autosave leaves the tab modified; the session copy still holds it.
+        }
     }
 
     private File sessionFile() {
@@ -2095,7 +2142,10 @@ public class TextEditorActivity extends BaseActivity implements UnifiedEditorFra
             if (onDone != null) onDone.run();
             return;
         }
-        if (!tab.loaded || tab.loading || tab.loadFailed) return;
+        if (!tab.loaded || tab.loading || tab.loadFailed) {
+            Extensions.showMessage(this, getString(R.string.editor_not_ready_to_save));
+            return;
+        }
         Content document = f.getEditor().getText();
         if (document.length() > BACKGROUND_WRITE_CHARS && !tab.axml && !tab.abx
                 && !isXmlFile(tab) && tab.rootOriginalPath == null) {

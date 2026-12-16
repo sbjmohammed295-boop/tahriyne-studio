@@ -88,6 +88,7 @@
     <string name="agent_project_empty">This folder is empty.</string>
     <string name="agent_project_searching">Searching...</string>
     <string name="agent_project_hits">%1$d matches</string>
+    <string name="agent_project_hits_ranked">%1$d matches in %2$d ms</string>
     <string name="agent_project_no_hits">Nothing matched.</string>
     <string name="agent_project_hit_name">name match</string>
     <string name="agent_project_too_big">File is too large to edit here (limit 4 MB).</string>

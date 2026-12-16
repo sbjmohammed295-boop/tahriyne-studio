@@ -21,9 +21,9 @@ public final class TermuxBridge {
 
     public static JsonObject run(Context context, String command, String workdir, File logFile) {
         JsonObject out = new JsonObject();
-        try {
-            context.getPackageManager().getPackageInfo(TerminalKeyMapper.TERMUX_PACKAGE, 0);
-        } catch (Exception e) {
+        // Asked once per process and remembered: this used to hit the package manager on every
+        // shell or build action.
+        if (!Toolchain.termuxInstalled(context)) {
             out.addProperty("error", "Termux is not installed");
             return out;
         }

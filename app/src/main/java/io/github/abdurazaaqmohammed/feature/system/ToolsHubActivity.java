@@ -142,9 +142,13 @@ public class ToolsHubActivity extends BaseActivity {
             installedExternal.clear();
             installedExternal.addAll(sCachedExternalPlugins);
         }
-        adapter = new ToolAdapter(displayRows());
+        // First paint with an empty grid, then fill it: building every row (tools, installed packs,
+        // plugins, sidebar actions) on the way into onCreate is what made this screen take seconds
+        // to appear on a slow phone.
+        adapter = new ToolAdapter(new ArrayList<>());
         grid.setAdapter(adapter);
         grid.setItemAnimator(null);
+        grid.post(this::updateRows);
         searchInput.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
             }
@@ -263,10 +267,38 @@ public class ToolsHubActivity extends BaseActivity {
         return false;
     }
 
+    private int rowsGeneration = 0;
+
+    /**
+     * Builds the rows off the main thread and posts them in.
+     *
+     * <p>Every row is a card with an icon and localized text, and the list mixes static tools,
+     * installed packs, external plugins and sidebar actions; doing that work on the UI thread is
+     * what stalled the screen and could take the process down on a low-memory phone. A failure in
+     * one source now costs that source's rows, not the screen.
+     */
     private void updateRows() {
-        List<Object> rows = displayRows();
-        adapter.setRows(rows);
-        emptyState.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
+        final int gen = ++rowsGeneration;
+        final android.content.Context appCtx = getApplicationContext();
+        AppExecutors.io().execute(() -> {
+            List<Object> rows;
+            try {
+                rows = displayRows();
+            } catch (Throwable error) {
+                try {
+                    io.github.abdurazaaqmohammed.studio.ProblemLog.trace(appCtx, "TOOLS",
+                            "row build failed: " + error);
+                } catch (Throwable ignored) {
+                }
+                rows = new ArrayList<>();
+            }
+            final List<Object> built = rows;
+            AppExecutors.runOnUiIfAlive(ToolsHubActivity.this, () -> {
+                if (gen != rowsGeneration || adapter == null || isDestroyed()) return;
+                adapter.setRows(built);
+                emptyState.setVisibility(built.isEmpty() ? View.VISIBLE : View.GONE);
+            });
+        });
     }
 
     /** External plugins installed on the device, deduped by package. */

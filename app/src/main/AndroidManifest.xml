@@ -49,6 +49,9 @@
 
     <!-- External plugin discovery (out-of-process plugins expose these actions). -->
     <queries>
+        <!-- Without this, getPackageInfo("com.termux") throws on Android 11+ and the shell and
+             build features report "Termux is not installed" even when it is. -->
+        <package android:name="com.termux" />
         <intent>
             <action android:name="io.github.abdurazaaqmohammed.MPManager.action.SIDEBAR_OPEN" />
         </intent>

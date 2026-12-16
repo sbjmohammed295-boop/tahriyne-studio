@@ -223,6 +223,228 @@ public class McpProjectTools {
     }
 
     /** What the assistant is currently pointed at, plus a filtered file list. */
+    /**
+     * Ranked search over the attached project and the file the user has open.
+     *
+     * <p>Same engine as the project browser's search box, so the assistant and the user find the
+     * same things in the same order: file names, class and method declarations (Java, Kotlin,
+     * Smali), then plain text, each with the line to look at.
+     */
+    /**
+     * Writes a text file inside the attached project, keeping the original and returning the diff.
+     *
+     * <p>Three rules, all of them the user's: the target has to be inside the project he attached,
+     * a compiled artifact (.apk, .dex, .jar, .aar, .so, .zip) is never edited in place, and the
+     * previous version is copied to .studio-backups/<stamp>/ before a byte is overwritten. The
+     * returned diff is what the chat shows, so the change is reviewed, not just applied.
+     */
+    public JsonObject writeProjectText(JsonObject args) throws McpJson.McpToolException {
+        String requested = McpJson.reqStr(args, "path");
+        String content = McpJson.reqStr(args, "content");
+        String dir = AssistantProject.dir(ctx.context);
+        if (dir == null || dir.isEmpty()) {
+            throw new McpJson.McpToolException("No project is attached. Decompile or pick a project first;"
+                    + " this tool only writes inside the attached project.");
+        }
+        File root;
+        File target;
+        try {
+            root = new File(dir).getCanonicalFile();
+            File raw = new File(requested);
+            target = (raw.isAbsolute() ? raw : new File(root, requested)).getCanonicalFile();
+        } catch (IOException e) {
+            throw new McpJson.McpToolException("Cannot resolve that path: " + e.getMessage());
+        }
+        if (!target.getPath().equals(root.getPath())
+                && !target.getPath().startsWith(root.getPath() + File.separator)) {
+            throw new McpJson.McpToolException("Outside the project. Writes are limited to "
+                    + root.getPath() + ", and that path is not inside it.");
+        }
+        String name = target.getName().toLowerCase(Locale.US);
+        for (String blocked : new String[]{".apk", ".apks", ".dex", ".jar", ".aar", ".so", ".zip", ".arsc"}) {
+            if (name.endsWith(blocked)) {
+                throw new McpJson.McpToolException("Refusing to write " + target.getName()
+                        + ": a compiled artifact is never edited in place. Edit its source instead.");
+            }
+        }
+        String before = "";
+        boolean existed = target.isFile();
+        if (existed) {
+            try {
+                before = new String(Files.readAllBytes(target.toPath()), StandardCharsets.UTF_8);
+            } catch (IOException e) {
+                throw new McpJson.McpToolException("Cannot read the current file: " + e.getMessage());
+            }
+        }
+        String backup = "";
+        if (existed) {
+            String stamp = new java.text.SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new java.util.Date());
+            String rel = root.toPath().relativize(target.toPath()).toString();
+            File copy = new File(root, ".studio-backups/" + stamp + "/" + rel);
+            try {
+                File parent = copy.getParentFile();
+                if (parent != null && !parent.isDirectory()) parent.mkdirs();
+                Files.copy(target.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                backup = copy.getPath();
+            } catch (IOException e) {
+                throw new McpJson.McpToolException("Could not keep a copy of the original, so nothing was written: "
+                        + e.getMessage());
+            }
+        }
+        if (before.equals(content)) {
+            JsonObject same = new JsonObject();
+            same.addProperty("changed", false);
+            same.addProperty("path", target.getPath());
+            same.addProperty("note", "The file already has exactly that text. Nothing was written.");
+            return same;
+        }
+        try {
+            File parent = target.getParentFile();
+            if (parent != null && !parent.isDirectory()) parent.mkdirs();
+            try (FileOutputStream out = new FileOutputStream(target)) {
+                out.write(content.getBytes(StandardCharsets.UTF_8));
+            }
+        } catch (IOException e) {
+            throw new McpJson.McpToolException("The write failed: " + e.getMessage()
+                    + (backup.isEmpty() ? "" : ". The original is at " + backup));
+        }
+        int[] counts = new int[2];
+        String diff = unifiedDiff(before, content, counts);
+        io.github.abdurazaaqmohammed.agent.AgentActivityLog.add(
+                io.github.abdurazaaqmohammed.agent.AgentActivityLog.Kind.WRITE,
+                root.toPath().relativize(target.toPath()) + "  +" + counts[0] + " -" + counts[1]);
+        JsonObject out = new JsonObject();
+        out.addProperty("changed", true);
+        out.addProperty("path", target.getPath());
+        out.addProperty("backup", backup);
+        out.addProperty("added_lines", counts[0]);
+        out.addProperty("removed_lines", counts[1]);
+        out.add("diff", new com.google.gson.JsonPrimitive(diff));
+        out.addProperty("note", backup.isEmpty()
+                ? "New file written. There was no earlier version to keep."
+                : "The earlier version is kept at " + backup);
+        return out;
+    }
+
+    /**
+     * A readable before/after diff: shared head and tail are trimmed, the changed middle is shown
+     * as -old and +new with three lines of context either side, capped so a huge rewrite cannot
+     * flood the chat.
+     */
+    private static String unifiedDiff(String before, String after, int[] counts) {
+        String[] oldLines = before.isEmpty() ? new String[0] : before.split("\n", -1);
+        String[] newLines = after.isEmpty() ? new String[0] : after.split("\n", -1);
+        int head = 0;
+        while (head < oldLines.length && head < newLines.length && oldLines[head].equals(newLines[head])) head++;
+        int tail = 0;
+        while (tail < oldLines.length - head && tail < newLines.length - head
+                && oldLines[oldLines.length - 1 - tail].equals(newLines[newLines.length - 1 - tail])) tail++;
+        int removed = oldLines.length - head - tail;
+        int added = newLines.length - head - tail;
+        counts[0] = Math.max(0, added);
+        counts[1] = Math.max(0, removed);
+        StringBuilder sb = new StringBuilder();
+        sb.append("@@ -").append(head + 1).append(',').append(removed)
+                .append(" +").append(head + 1).append(',').append(added).append(" @@\n");
+        int contextStart = Math.max(0, head - 3);
+        for (int i = contextStart; i < head; i++) sb.append(' ').append(oldLines[i]).append('\n');
+        int shown = 0;
+        for (int i = head; i < head + removed; i++) {
+            if (shown++ >= 120) { sb.append("-… (").append(removed - 120).append(" more removed lines)\n"); break; }
+            sb.append('-').append(oldLines[i]).append('\n');
+        }
+        shown = 0;
+        for (int i = head; i < head + added; i++) {
+            if (shown++ >= 120) { sb.append("+… (").append(added - 120).append(" more added lines)\n"); break; }
+            sb.append('+').append(newLines[i]).append('\n');
+        }
+        int contextEnd = Math.min(oldLines.length, oldLines.length - tail + 3);
+        for (int i = oldLines.length - tail; i < contextEnd; i++) sb.append(' ').append(oldLines[i]).append('\n');
+        return sb.toString();
+    }
+
+    /** Runs the attached project's own Gradle build through Termux and streams it to the panel. */
+    public JsonObject build(JsonObject args) throws McpJson.McpToolException {
+        String dir = AssistantProject.dir(ctx.context);
+        if (dir == null || dir.isEmpty()) {
+            throw new McpJson.McpToolException("No project is attached. Attach or decompile a project first.");
+        }
+        String task = McpJson.str(args, "task", "assembleDebug");
+        JsonObject out = io.github.abdurazaaqmohammed.agent.ProjectBuild.start(ctx.context, new File(dir), task);
+        if (out.has("error")) throw new McpJson.McpToolException(out.get("error").getAsString());
+        return out;
+    }
+
+    /** Stops the running build. */
+    public JsonObject stopBuild(JsonObject args) throws McpJson.McpToolException {
+        return io.github.abdurazaaqmohammed.agent.ProjectBuild.stop(ctx.context);
+    }
+
+    public JsonObject search(JsonObject args) throws McpJson.McpToolException {
+        String query = McpJson.reqStr(args, "query");
+        String scope = McpJson.str(args, "scope", "auto");
+        if (scope == null || scope.isEmpty()) scope = "auto";
+        int limit = McpJson.intVal(args, "limit", 40);
+        if (limit <= 0) limit = 40;
+        if (limit > 200) limit = 200;
+        long started = android.os.SystemClock.elapsedRealtime();
+
+        String dir = AssistantProject.dir(ctx.context);
+        File root = dir == null || dir.isEmpty() ? null : new File(dir);
+        boolean wantProject = root != null && root.isDirectory()
+                && (scope.equals("auto") || scope.equals("both") || scope.equals("project"));
+        String openName = io.github.abdurazaaqmohammed.agent.OpenFileBridge.name();
+        String openText = io.github.abdurazaaqmohammed.agent.OpenFileBridge.text();
+        boolean wantOpen = !openText.isEmpty()
+                && (scope.equals("auto") || scope.equals("both") || scope.equals("open_file"));
+
+        JsonArray hits = new JsonArray();
+        int total = 0;
+        if (wantOpen) {
+            java.util.List<io.github.abdurazaaqmohammed.feature.search.DeepSearch.Hit> bufferHits =
+                    io.github.abdurazaaqmohammed.feature.search.DeepSearch.searchBuffer(openName, openText, query, limit);
+            for (io.github.abdurazaaqmohammed.feature.search.DeepSearch.Hit hit : bufferHits) {
+                total++;
+                if (hits.size() >= limit) continue;
+                JsonObject row = new JsonObject();
+                row.addProperty("where", "open file: " + openName);
+                row.addProperty("line", hit.line);
+                row.addProperty("kind", io.github.abdurazaaqmohammed.feature.search.DeepSearch.label(hit.kind));
+                row.addProperty("text", hit.context);
+                hits.add(row);
+            }
+        }
+        if (wantProject) {
+            java.util.List<io.github.abdurazaaqmohammed.feature.search.DeepSearch.Hit> projectHits =
+                    io.github.abdurazaaqmohammed.feature.search.DeepSearch.searchProject(root, query, limit, null);
+            for (io.github.abdurazaaqmohammed.feature.search.DeepSearch.Hit hit : projectHits) {
+                total++;
+                if (hits.size() >= limit) continue;
+                JsonObject row = new JsonObject();
+                row.addProperty("where", root.getPath() + "/" + hit.display);
+                row.addProperty("line", hit.line);
+                row.addProperty("kind", io.github.abdurazaaqmohammed.feature.search.DeepSearch.label(hit.kind));
+                row.addProperty("text", hit.context);
+                hits.add(row);
+            }
+        }
+
+        JsonObject out = new JsonObject();
+        out.addProperty("query", query);
+        out.addProperty("searched_project", wantProject ? root.getPath() : "");
+        out.addProperty("searched_open_file", wantOpen ? openName : "");
+        out.addProperty("count", total);
+        out.addProperty("returned", hits.size());
+        out.addProperty("elapsed_ms", android.os.SystemClock.elapsedRealtime() - started);
+        out.add("hits", hits);
+        if (total == 0) {
+            out.addProperty("note", wantProject || wantOpen
+                    ? "No match. Try a shorter word, or the exact name of the class or method."
+                    : "Nothing to search: no project is attached and no file is open. Decompile a project or open a file first.");
+        }
+        return out;
+    }
+
     public JsonObject projectInfo(JsonObject args) throws McpJson.McpToolException {
         String dir = AssistantProject.dir(ctx.context);
         JsonObject out = new JsonObject();

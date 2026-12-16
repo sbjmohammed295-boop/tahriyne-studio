@@ -834,6 +834,12 @@
     <string name="open_as_text">فتح كنص</string>
     <string name="xml_formatted">تم تنسيق XML</string>
     <string name="repair_dex">إصلاح DEX</string>
+    <string name="build_needs_termux">البناء يحتاج Termux وهو غير مثبت. ثبّت Termux من F-Droid ثم نفّذ داخله: pkg install openjdk-17. وباقي التطبيق يعمل من دونه.</string>
+    <string name="build_needs_jdk">Termux مثبت لكن JDK غير موجود. افتح Termux ونفّذ: pkg install openjdk-17</string>
+    <string name="build_needs_gradle">Termux وJDK موجودان، لكن هذا المشروع بلا gradlew وTermux بلا gradle. افتح Termux ونفّذ: pkg install gradle</string>
+    <string name="build_termux_silent">Termux مثبت لكنه لم يستجب. أضف allow-external-apps=true في ~/.termux/termux.properties ثم أعد تشغيل Termux.</string>
+    <string name="dex_not_written_title">لم يُكتب ملف dex</string>
+    <string name="dex_not_written_body">تعديلك ما زال مفتوحًا في المحرر، لكنه لم يُكتب في ملف dex: %1$s</string>
     <string name="dex_properties">خصائص DEX</string>
     <string name="dex_to_smali">DEX إلى Smali</string>
     <string name="dex_to_java">DEX إلى Java (JADX)</string>
@@ -1207,6 +1213,7 @@
     <string name="wifi_refresh_usage">تحديث الاستخدام</string>
     <string name="wifi_copy_failed">فشل النسخ</string>
     <string name="editor_no_file">لا يوجد ملف للحفظ</string>
+    <string name="editor_not_ready_to_save">الملف ما زال يُحمَّل. احفظ مرة أخرى بعد أن يكتمل التحميل.</string>
     <string name="editor_write_system">الكتابة على مسار النظام؟</string>
     <string name="editor_write_system_msg">الحفظ مرة أخرى في\n%1$s\n\nيمكن أن يؤدي تعديل ملفات النظام إلى تعطل التطبيقات أو نظام التشغيل. هل تريد الاستمرار؟</string>
     <string name="editor_writing_root">جارٍ الكتابة بالروت…</string>

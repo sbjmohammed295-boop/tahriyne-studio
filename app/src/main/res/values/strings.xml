@@ -966,6 +966,12 @@ Layout Inspector
     <string name="open_as_text">Open as text</string>
     <string name="xml_formatted">XML formatted</string>
     <string name="repair_dex">Repair DEX</string>
+    <string name="build_needs_termux">The build needs Termux and it is not installed. Install Termux from F-Droid, then in it run: pkg install openjdk-17. Everything else in the app works without it.</string>
+    <string name="build_needs_jdk">Termux is installed but the JDK is not. Open Termux and run: pkg install openjdk-17</string>
+    <string name="build_needs_gradle">Termux and the JDK are there, but this project has no gradlew and Termux has no gradle. Open Termux and run: pkg install gradle</string>
+    <string name="build_termux_silent">Termux is installed but did not answer. In Termux, add allow-external-apps=true to ~/.termux/termux.properties and restart it.</string>
+    <string name="dex_not_written_title">The dex was not written</string>
+    <string name="dex_not_written_body">Your edit is still open in the editor, but it was not written to the dex file: %1$s</string>
     <string name="dex_properties">DEX properties</string>
     <string name="dex_to_smali">DEX to Smali</string>
     <string name="dex_to_java">DEX to Java (JADX)</string>
@@ -1492,6 +1498,7 @@ Strings are sent to the external service you configured.</string>
     <string name="wifi_refresh_usage">Refresh usage</string>
     <string name="wifi_copy_failed">Copy failed</string>
     <string name="editor_no_file">No file to save</string>
+    <string name="editor_not_ready_to_save">The file is still loading. Save again once it has loaded.</string>
     <string name="editor_write_system">Write to system path?</string>
     <string name="editor_write_system_msg">Save back to\n%1$s\n\nModifying system files can break apps or boot. Continue?</string>
     <string name="editor_writing_root">Writing back as root…</string>

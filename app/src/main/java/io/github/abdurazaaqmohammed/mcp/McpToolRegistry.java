@@ -66,11 +66,15 @@ public class McpToolRegistry {
 
     /** Reading and finding are needed everywhere, so these are never left out. */
     private static final java.util.List<String> CORE = java.util.List.of(
-            "mp_file_list_roots", "mp_file_list", "mp_file_read_text", "mp_file_search", "mp_open_file_read");
+            "mp_file_list_roots", "mp_file_list", "mp_file_read_text", "mp_file_search", "mp_open_file_read",
+            "mp_project_search", "mp_plan");
 
     public static String groupOf(String name) {
         if (name == null) return GROUP_FILE;
         if (name.equals("mp_dex_decompile") || name.equals("mp_project_info")
+                || name.equals("mp_project_search") || name.equals("mp_plan")
+                || name.equals("mp_project_write_text") || name.equals("mp_project_build")
+                || name.equals("mp_project_build_stop")
                 || name.equals("mp_apk_decompile_project")) return GROUP_DEX;
         if (name.startsWith("mp_file_")) return GROUP_FILE;
         if (name.startsWith("mp_zip_")) return GROUP_ZIP;
@@ -106,6 +110,11 @@ public class McpToolRegistry {
     /** @return the tool result as an MCP CallToolResult, or null when the tool name is unknown. */
     public JsonObject call(String name, JsonObject args) {
         try {
+            if (io.github.abdurazaaqmohammed.agent.PlanGate.blocks(name)) {
+                return McpJson.errorResult("No plan recorded yet, so this change was not made. Call mp_plan first with the"
+                        + " ordered steps, each naming the file and what will change, then call " + name + " again."
+                        + " If the request is only to read, use the read tools instead.");
+            }
             JsonObject result = dispatch(name, args == null ? new JsonObject() : args);
             if (result == null) {
                 return McpJson.textResult("ok");
@@ -130,6 +139,23 @@ public class McpToolRegistry {
             // older device) must surface as a tool error, not kill the process.
             return McpJson.errorResult("Tool failed: " + e.getClass().getSimpleName() + ": " + e.getMessage());
         }
+    }
+
+    /** Records the plan a change is going to follow, or explains what is missing from it. */
+    private JsonObject plan(JsonObject args) throws McpJson.McpToolException {
+        String text = McpJson.reqStr(args, "plan");
+        String files = McpJson.str(args, "files", "");
+        String unsure = McpJson.str(args, "unsure", "");
+        String problem = io.github.abdurazaaqmohammed.agent.PlanGate.record(text, files, unsure);
+        if (problem != null) throw new McpJson.McpToolException(problem);
+        JsonObject out = new JsonObject();
+        out.addProperty("recorded", true);
+        out.addProperty("steps", text.trim().split("\n").length);
+        out.addProperty("files", io.github.abdurazaaqmohammed.agent.PlanGate.files());
+        out.addProperty("plan", io.github.abdurazaaqmohammed.agent.PlanGate.current());
+        out.addProperty("note", "Follow this plan step by step. If a step turns out wrong, say so and record a new plan"
+                + " before the next change.");
+        return out;
     }
 
     private JsonObject dispatch(String name, JsonObject args) throws McpJson.McpToolException {
@@ -200,6 +226,11 @@ public class McpToolRegistry {
             case "mp_apk_decompile_project": return projectTools.decompileLight(args);
             case "mp_dex_decompile": return projectTools.decompile(args);
             case "mp_project_info": return projectTools.projectInfo(args);
+            case "mp_project_search": return projectTools.search(args);
+            case "mp_project_write_text": return projectTools.writeProjectText(args);
+            case "mp_project_build": return projectTools.build(args);
+            case "mp_project_build_stop": return projectTools.stopBuild(args);
+            case "mp_plan": return plan(args);
             case "mp_apk_jiagu_dump": return apkTools.jiaguDump(args);
             case "mp_apk_jiagu_unpack": return apkTools.jiaguUnpack(args);
             case "mp_apk_copy_entry": return apkTools.copyEntry(args);
@@ -567,6 +598,37 @@ public class McpToolRegistry {
                 schemaProps(new String[0],
                         "filter", "string", "Only list paths containing this text",
                         "limit", "integer", "Maximum files to list (default 150)"));
+        put("mp_project_search",
+                "Ranked search over the attached project and the file open in the editor: matches file names, class and"
+                        + " method names (Java, Kotlin, Smali) and line text, strongest first, each hit with its file, line"
+                        + " and matching line. Use it to find where something is used instead of guessing.",
+                schemaProps(new String[]{"query"},
+                        "query", "string", "Word, name or fragment to find",
+                        "scope", "string", "auto (project and open file, default), project, open_file or both",
+                        "limit", "integer", "Maximum hits to return (default 40, max 200)"));
+        put("mp_project_write_text",
+                "Write a text file inside the attached project. The original is copied to"
+                        + " .studio-backups first and the result carries a before/after diff. Only paths inside the"
+                        + " project, never a compiled artifact (.apk/.dex/.jar/.aar/.so/.zip). Needs a plan first.",
+                schemaProps(new String[]{"path", "content"},
+                        "path", "string", "File inside the attached project (absolute, or relative to the project root)",
+                        "content", "string", "The complete new text of the file"));
+        put("mp_project_build",
+                "Build the attached project with its own Gradle wrapper on the phone, through Termux. Output streams"
+                        + " into the activity panel line by line and the exit code is reported at the end.",
+                schemaProps(new String[0],
+                        "task", "string", "Gradle task to run (default assembleDebug)"));
+        put("mp_project_build_stop",
+                "Stop the build that is running now.",
+                schemaProps(new String[0]));
+        put("mp_plan",
+                "Record the plan for a change before making it. One step per line, in order, each naming the file and what"
+                        + " will change; put anything you are unsure about in unsure. Every write tool refuses until a plan"
+                        + " is recorded, and the plan is what you follow.",
+                schemaProps(new String[]{"plan"},
+                        "plan", "string", "Ordered steps, one per line: file - what changes",
+                        "files", "string", "Comma-separated files the plan touches",
+                        "unsure", "string", "What you are not sure about, or empty"));
         put("mp_apk_sign",
                 "Sign an APK file with the configured signing key (fallback: debug key) and save it next to the input.",
                 schemaProps(new String[0],

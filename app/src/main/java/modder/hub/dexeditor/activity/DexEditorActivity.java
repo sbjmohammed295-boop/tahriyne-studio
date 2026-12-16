@@ -1895,7 +1895,131 @@ public class DexEditorActivity extends BaseActivity implements io.github.abduraz
         final int index = viewPager.getCurrentItem();
         if (index < 0 || index >= tabs.size()) return;
         final EditorTab tab = tabs.get(index);
-        saveTab(tab, () -> Extensions.showMessage(DexEditorActivity.this, "Saved " + tab.title));
+        // Assembling the class into the tree is not a save: until the dex is written, leaving the
+        // screen loses the edit. Write it, then say saved.
+        saveTab(tab, () -> writeDexToDisk(
+                () -> Extensions.showMessage(DexEditorActivity.this, "Saved " + tab.title)));
+    }
+
+    /**
+     * Writes every dirty dex to its file on disk.
+     *
+     * <p>The tick button and the exit paths used to stop at assembling the edited class into the
+     * in-memory tree, so "Saved" only meant "assembled" and leaving the screen threw the work
+     * away whenever nothing had been written yet. This is the one place that writes, and a failed
+     * write says why instead of letting the change disappear.
+     */
+    private void writeDexToDisk(final Runnable onSuccess) {
+        if (classTree == null) {
+            if (onSuccess != null) onSuccess.run();
+            return;
+        }
+        final AlertProgress alertProgress = new AlertProgress(this);
+        alertProgress.setTitle(getString(R.string.processing));
+        alertProgress.setMessage("...");
+        alertProgress.show();
+        AppExecutors.io().execute(() -> {
+            try {
+                classTree.saveAllDexFiles(new ClassTree.DexSaveProgress() {
+                    @Override
+                    public void onProgress(final int progress, final int total) {
+                        AppExecutors.runOnUiIfAlive(DexEditorActivity.this, () -> alertProgress.setProgress(progress, total));
+                    }
+
+                    @Override
+                    public void onTitle(final String title) {
+                        AppExecutors.runOnUiIfAlive(DexEditorActivity.this, () -> alertProgress.setTitle(title));
+                    }
+
+                    @Override
+                    public void onMessage(final String message) {
+                        AppExecutors.runOnUiIfAlive(DexEditorActivity.this, () -> alertProgress.setMessage(message));
+                    }
+                });
+                AppExecutors.runOnUiIfAlive(DexEditorActivity.this, () -> {
+                    alertProgress.dismiss();
+                    isChanged = false;
+                    isSaved = true;
+                    for (int i = 0; i < tabs.size(); i++) {
+                        EditorTab tab = tabs.get(i);
+                        if (tab == null) continue;
+                        tab.isModified = false;
+                        if (tabsAdapter != null) tabsAdapter.notifyItemChanged(i + 1);
+                    }
+                    handleUndoRedo();
+                    if (onSuccess != null) onSuccess.run();
+                });
+            } catch (final Throwable e) {
+                final String detail = e.getMessage() == null ? e.toString() : e.getMessage();
+                AppExecutors.runOnUiIfAlive(DexEditorActivity.this, () -> {
+                    alertProgress.dismiss();
+                    Notify_MT.Notify(DexEditorActivity.this,
+                            getString(R.string.dex_not_written_title),
+                            getString(R.string.dex_not_written_body, detail), "Close");
+                });
+            }
+        });
+    }
+
+    /** True while edited classes are assembled in memory but no dex has been written since. */
+    private boolean hasUnwrittenChanges() {
+        if (isChanged) return true;
+        for (EditorTab tab : tabs) {
+            if (tab != null && tab.isModified) return true;
+        }
+        return false;
+    }
+
+    /** Hands the written dex back so the caller can offer to update the APK or ZIP it came from. */
+    private void sendDexResult() {
+        Intent resultIntent = new Intent();
+        List<String> dexPaths = getIntent().getStringArrayListExtra("SelectedDexFiles");
+        if (dexPaths != null && !dexPaths.isEmpty()) {
+            resultIntent.setData(Uri.fromFile(new File(dexPaths.get(0))));
+            resultIntent.putStringArrayListExtra("SelectedDexFiles", new ArrayList<>(dexPaths));
+        }
+        resultIntent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        Intent launch = getIntent();
+        if (launch != null) {
+            String zf = launch.getStringExtra("zipFilePath");
+            String ze = launch.getStringExtra("zipEntryPath");
+            if (zf != null) resultIntent.putExtra("zipFilePath", zf);
+            if (ze != null) resultIntent.putExtra("zipEntryPath", ze);
+        }
+        if (session != null) session.keepResult();
+        setEditorResult(757, resultIntent);
+    }
+
+    /**
+     * Leaving the screen writes first. This is the path behind "Exit directly" and the double back
+     * press; it used to clear the tree and finish, which is how an assembled edit vanished.
+     */
+    private void exitActivity() {
+        if (hasUnwrittenChanges()) {
+            writeDexToDisk(() -> {
+                sendDexResult();
+                exitNow();
+            });
+            return;
+        }
+        exitNow();
+    }
+
+    /**
+     * Safety net under the write above: while the screen is only in the background, keep a compiled
+     * copy of the dirty dexes on disk so a process kill cannot take the edits with it.
+     */
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (isFinishing() || isDestroyed()) return;
+        if (classTree == null || !hasUnwrittenChanges()) return;
+        try {
+            classTree.setAutoSaveEnabled(true);
+            classTree.scheduleAutoSave();
+        } catch (Throwable ignored) {
+            // The foreground write still covers the edit.
+        }
     }
 
     // Compilation options when pressed the dex preference
@@ -2320,7 +2444,7 @@ public class DexEditorActivity extends BaseActivity implements io.github.abduraz
         });
     }
 
-    private void exitActivity() {
+    private void exitNow() {
         tabs.clear();
         tabNavigationHistory.clear();
         currentTabIndex = -1;

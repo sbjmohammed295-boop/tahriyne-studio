@@ -12,7 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class AgentActivityLog {
 
-    public enum Kind { STAGE, TOOL_START, TOOL_OK, TOOL_FAIL, NOTE }
+    public enum Kind { STAGE, TOOL_START, TOOL_OK, TOOL_FAIL, NOTE, WRITE, BUILD }
 
     public static final class Entry {
         public final Kind kind;
@@ -36,6 +36,8 @@ public final class AgentActivityLog {
                 case TOOL_OK -> "+";
                 case TOOL_FAIL -> "!";
                 case NOTE -> "#";
+                case WRITE -> "~";
+                case BUILD -> "$";
             };
             return stamp + "  " + mark + " " + text;
         }
