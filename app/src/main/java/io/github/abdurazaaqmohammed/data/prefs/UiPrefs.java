@@ -176,9 +176,14 @@ public final class UiPrefs {
         return def;
     }
 
-    /** Default working directory base ("MP Manager" on the sdcard). */
+    /** Default working directory base ("Tahriyne Studio" on the sdcard). */
     public static String defaultAppDir() {
-        return new File(Environment.getExternalStorageDirectory(), "MP Manager").getPath();
+        return io.github.abdurazaaqmohammed.util.io.StorageNames.base().getPath();
+    }
+
+    /** The working directory in use: the new folder, or the old one when it could not be renamed. */
+    public static String activeAppDir(Context context) {
+        return io.github.abdurazaaqmohammed.util.io.StorageNames.activePath(context);
     }
 
     /** Default APK extract directory (inside app files directory or sdcard). */

@@ -81,7 +81,7 @@ public final class PluginTrust {
                         .append(" Allow only if you trust the update source.");
             } else {
                 msg.append("\n\nThis plugin runs as a separate app with its own"
-                        + " permissions. Allow it to integrate with MP-Manager?");
+                        + " permissions. Allow it to integrate with Tahriyne Studio?");
             }
             msg.append("\n\nCertificate (SHA-256):\n").append(fingerprint(digest));
             java.util.concurrent.atomic.AtomicBoolean allowed = new java.util.concurrent.atomic.AtomicBoolean();

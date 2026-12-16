@@ -84,6 +84,8 @@ public class App extends Application {
         }
         // Prepare the debug signing key once, off the main thread, so the first sign does not stall.
         AppExecutors.io().execute(() -> {
+            // Settle the shared-storage folder name (one rename of the old folder) before any screen uses it.
+            io.github.abdurazaaqmohammed.util.io.StorageNames.activeBase(this);
             try {
                 io.github.abdurazaaqmohammed.util.io.FileUtils.getDebugKeystore(this);
             } catch (java.io.IOException ignored) {

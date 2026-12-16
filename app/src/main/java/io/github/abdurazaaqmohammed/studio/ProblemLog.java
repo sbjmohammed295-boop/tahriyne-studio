@@ -130,7 +130,7 @@ public final class ProblemLog {
 
     /**
      * Writes a line to both the private problems file and the logs folder the user
-     * can open in any file manager ({@code MP Manager/logs/studio-crash.log}).
+     * can open in any file manager ({@code Tahriyne Studio/logs/studio-crash.log}).
      *
      * <p>Use this for anything that has to survive the process disappearing: an
      * uncaught error, or a native crash / low-memory kill where no Java handler
