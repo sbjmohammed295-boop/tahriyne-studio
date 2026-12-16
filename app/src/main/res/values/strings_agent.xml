@@ -221,6 +221,9 @@
     <string name="decompile_no_smali">The engine produced no smali classes, so nothing was rebuilt.</string>
     <string name="decompile_rebuild">Rebuild and sign the APK</string>
     <string name="decompile_need_project">Decompile an APK first.</string>
+    <string name="decompile_smali_stage">Decoding classes to smali, one dex at a time...</string>
+    <string name="decompile_smali_progress">smali: dex %1$d of %2$d</string>
+    <string name="decompile_partial">Resources decoded (%1$d files), smali stopped at dex %2$d of %3$d: %4$s</string>
     <string name="decompile_title">Decompile engine</string>
     <string name="decompile_sub">Turn an APK into a readable project: resources and smali on the phone, Java per class when you need it.</string>
     <string name="decompile_hint">Path to the APK</string>

@@ -301,6 +301,8 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
                         Math.min(io.github.abdurazaaqmohammed.feature.apk.FrameworkExtractor.MAX_API, api));
                 io.github.abdurazaaqmohammed.feature.apk.FrameworkExtractor.ensureFrameworkExtracted(this, api);
                 com.reandroid.apk.APKLogger logger = engineLogger(errors);
+                // Phase 1: resources, with the dex files copied raw (cheap). Loading every dex for smali at
+                // once needs more memory than a phone has: an 8-dex 44 MB APK died at 1.5 GB here.
                 com.reandroid.apkeditor.decompile.DecompileOptions options =
                         new com.reandroid.apkeditor.decompile.DecompileOptions();
                 options.inputFile = in;
@@ -308,24 +310,92 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
                 options.frameworkVersion = api;
                 options.type = com.reandroid.apkeditor.decompile.DecompileOptions.TYPE_XML;
                 options.dexLib = com.reandroid.apkeditor.decompile.DecompileOptions.DEX_LIB_INTERNAL;
-                options.dex = false;          // false means decode dex to smali; true keeps raw dex
+                options.dex = true;           // resources only; dex is copied raw in this pass
                 options.noDexDebug = true;
                 options.keepResPath = true;
                 options.splitJson = true;
                 options.validateResDir = true;
                 options.force = true;
-                // APKEditor copies dex files raw instead of disassembling them when the APK has more
-                // dex files than loadDex, which is why a multi-dex APK produced no smali at all.
-                options.loadDex = 64;
                 com.reandroid.apkeditor.decompile.Decompiler decompiler =
                         options.newCommandExecutor(logger);
                 decompiler.setEnableLog(true);
                 decompiler.runCommand();
+                final int resourceFiles = countFiles(outDir);
+
+                // Phase 2: smali one dex at a time into the same project, so peak memory stays flat.
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) status.setText(R.string.decompile_smali_stage);
+                });
+                com.reandroid.apkeditor.decompile.DecompileOptions smaliOptions =
+                        new com.reandroid.apkeditor.decompile.DecompileOptions();
+                smaliOptions.dexLib = com.reandroid.apkeditor.decompile.DecompileOptions.DEX_LIB_INTERNAL;
+                smaliOptions.dex = false;
+                smaliOptions.noDexDebug = true;
+                com.reandroid.apkeditor.smali.SmaliDecompiler smaliDecompiler =
+                        new com.reandroid.apkeditor.smali.SmaliDecompiler(null, smaliOptions);
+                smaliDecompiler.setApkLogger(logger);
+                com.reandroid.apk.ApkModule module = com.reandroid.apk.ApkModule.loadApkFile(in);
+                int dexCount = 0;
+                int dexDone = 0;
+                String smaliFailure = null;
+                try {
+                    java.util.List<com.reandroid.apk.DexFileInputSource> dexes = module.listDexFiles();
+                    dexCount = dexes.size();
+                    for (com.reandroid.apk.DexFileInputSource source : dexes) {
+                        try {
+                            smaliDecompiler.decodeDex(source, outDir);
+                        } catch (Throwable perDex) {
+                            // One dex failing must not throw away the resources and the dex files that
+                            // already decoded: say exactly how far it got and keep the project.
+                            AgentLog.logThrowable(this, "decompile_dex", perDex);
+                            smaliFailure = perDex.getMessage() == null ? perDex.toString() : perDex.getMessage();
+                            break;
+                        }
+                        dexDone++;
+                        final int done = dexDone;
+                        final int total = dexCount;
+                        runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) {
+                                status.setText(getString(R.string.decompile_smali_progress, done, total));
+                            }
+                        });
+                    }
+                } finally {
+                    try {
+                        module.close();
+                    } catch (Throwable ignored) {
+                    }
+                    File[] kids = outDir.listFiles();
+                    if (kids != null) {
+                        for (File kid : kids) {
+                            if (kid.isFile() && kid.getName().endsWith(".dex")) {
+                                //noinspection ResultOfMethodCallIgnored
+                                kid.delete();
+                            }
+                        }
+                    }
+                }
 
                 int files = countFiles(outDir);
                 int smali = countFiles(new File(outDir, "smali"));
                 writeNotice(outDir);
-                if (smali == 0) throw new java.io.IOException(getString(R.string.decompile_no_smali));
+                if (smaliFailure != null || smali == 0) {
+                    final int f = files;
+                    final int done = dexDone;
+                    final int total = dexCount;
+                    final String why = smaliFailure != null ? smaliFailure : getString(R.string.decompile_no_smali);
+                    final File partial = outDir;
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        runButton.setEnabled(selectedApk() != null);
+                        rebuildButton.setEnabled(false);   // a partial project must not be rebuilt
+                        decodedProject = partial.getPath();
+                        status.setText(getString(R.string.decompile_partial, f, done, total, why));
+                        result.setText(getString(R.string.decompile_out, partial.getPath()));
+                        openButton.setVisibility(View.VISIBLE);
+                    });
+                    return;
+                }
                 final int f = files;
                 final int sm = smali;
                 runOnUiThread(() -> {
@@ -379,6 +449,9 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
                 runOnUiThread(() -> {
                     if (!isFinishing() && !isDestroyed()) status.setText(R.string.decompile_signing);
                 });
+                // The rebuilt APK still carries the original META-INF signature, and signing over it fails
+                // with "Mandatory Manifest-Version attribute missing". Strip it first.
+                stripStaleSignature(rebuilt);
                 File signed = new File(outDir.getParentFile(), base + "_rebuilt_signed.apk");
                 if (signed.exists() && !signed.delete()) throw new java.io.IOException("cannot replace " + signed);
                 new io.github.abdurazaaqmohammed.feature.apk.SignWrapper(
@@ -404,6 +477,39 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
                 });
             }
         });
+    }
+
+    /** Removes the old signature entries a rebuilt APK still carries, so it can be signed cleanly. */
+    private static void stripStaleSignature(File apk) throws java.io.IOException {
+        File tmp = new File(apk.getParentFile(), apk.getName() + ".unsigned");
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(apk);
+             java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(new FileOutputStream(tmp))) {
+            java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                java.util.zip.ZipEntry entry = entries.nextElement();
+                String name = entry.getName();
+                if (name.startsWith("META-INF/")) {
+                    String upper = name.toUpperCase(java.util.Locale.US);
+                    if (upper.endsWith(".SF") || upper.endsWith(".RSA") || upper.endsWith(".DSA")
+                            || upper.endsWith(".EC") || upper.equals("META-INF/MANIFEST.MF")) {
+                        continue;
+                    }
+                }
+                out.putNextEntry(new java.util.zip.ZipEntry(name));
+                try (InputStream in = zip.getInputStream(entry)) {
+                    byte[] buffer = new byte[16384];
+                    int read;
+                    while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
+                }
+                out.closeEntry();
+            }
+        }
+        if (!tmp.renameTo(apk)) {
+            java.nio.file.Files.copy(tmp.toPath(), apk.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+        }
     }
 
     private com.reandroid.apk.APKLogger engineLogger(final StringBuilder errors) {

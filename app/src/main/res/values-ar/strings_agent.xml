@@ -226,6 +226,9 @@
     <string name="decompile_no_smali">المحرك لم يُنتج أي صنف smali، لذلك لم يُعد تركيب أي شيء.</string>
     <string name="decompile_rebuild">ركّب ووقّع الـ APK</string>
     <string name="decompile_need_project">فكّك ملف APK أولاً.</string>
+    <string name="decompile_smali_stage">جارٍ فك الأصناف إلى smali، ديكس واحد في كل مرة...</string>
+    <string name="decompile_smali_progress">smali: الديكس %1$d من %2$d</string>
+    <string name="decompile_partial">فُكّت الموارد (%1$d ملفاً)، وتوقف smali عند الديكس %2$d من %3$d: %4$s</string>
     <string name="decompile_title">المفكِّك</string>
     <string name="decompile_sub">حوّل ملف APK إلى مشروع مقروء: الموارد وsmali على الهاتف، وجافا لصنف واحد عند الحاجة.</string>
     <string name="decompile_hint">مسار ملف APK</string>
