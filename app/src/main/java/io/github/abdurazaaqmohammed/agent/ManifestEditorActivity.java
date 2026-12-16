@@ -17,6 +17,12 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.gson.JsonObject;
 
 import java.io.File;
+import java.io.FileOutputStream;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -26,7 +32,8 @@ import io.github.abdurazaaqmohammed.mcp.McpPrefs;
 import io.github.abdurazaaqmohammed.mcp.McpToolContext;
 import io.github.abdurazaaqmohammed.mcp.McpToolRegistry;
 import io.github.abdurazaaqmohammed.ui.common.base.BaseActivity;
-import io.github.abdurazaaqmohammed.util.text.AbxUtil;
+import io.github.abdurazaaqmohammed.util.text.AxmlCodec;
+import io.github.abdurazaaqmohammed.util.text.TextDiffEngine;
 
 /** Opens AndroidManifest.xml of an APK as readable XML, shows its key facts, and writes edits back. */
 public class ManifestEditorActivity extends BaseActivity implements AssistantContext.Navigation {
@@ -41,6 +48,8 @@ public class ManifestEditorActivity extends BaseActivity implements AssistantCon
     private String session;
     private String openedSource;
     private int openRevision;
+    /** Non-null when the loaded manifest cannot be written back safely; the reason is shown instead. */
+    private String writeBlocked;
 
     @Override public AssistantContext assistantContext() {
         if (openedSource == null || editor == null) return null;
@@ -210,18 +219,29 @@ public class ManifestEditorActivity extends BaseActivity implements AssistantCon
                 JsonObject s = structured(r);
                 final String id = s.get("session").getAsString();
                 final String resolvedPath = AssistantContext.canonicalPath(s.get("source").getAsString());
-                JsonObject margs = new JsonObject();
-                margs.addProperty("session", id);
-                JsonObject mr = structured(registry.call("mp_apk_manifest", margs));
-                final String xml = mr.get("manifest").getAsString();
+                // The text shown here is printed by the same codec that writes it back, so what is on
+                // screen is what gets encoded. The round trip is proven before editing is offered.
+                JsonObject readArgs = new JsonObject();
+                readArgs.addProperty("session", id);
+                readArgs.addProperty("entry", "AndroidManifest.xml");
+                JsonObject entryRead = structured(registry.call("mp_apk_read_entry", readArgs));
+                if (!entryRead.has("base64")) throw new Exception(getString(R.string.manifest_not_binary));
+                byte[] original = android.util.Base64.decode(entryRead.get("base64").getAsString(),
+                        android.util.Base64.DEFAULT);
+                AxmlCodec.Document doc = AxmlCodec.decode(original);
+                final String xml = AxmlCodec.toText(doc);
+                final String blocked = selfCheck(xml, doc);
                 runOnUiThread(() -> {
                     if (revision != openRevision || isDestroyed()) return;
                     session = id;
                     openedSource = resolvedPath;
+                    writeBlocked = blocked;
                     editor.setText(xml);
                     renderAttrs(xml);
                     info.setText(summarise(xml));
-                    status.setText(getString(R.string.manifest_loaded, xml.length()));
+                    status.setText(blocked == null
+                            ? getString(R.string.manifest_loaded, xml.length())
+                            : getString(R.string.manifest_blocked, blocked));
                 });
             } catch (Exception e) {
                 final String msg = e.getMessage();
@@ -358,6 +378,10 @@ public class ManifestEditorActivity extends BaseActivity implements AssistantCon
             status.setText(R.string.manifest_need_open);
             return;
         }
+        if (writeBlocked != null) {
+            status.setText(getString(R.string.manifest_blocked, writeBlocked));
+            return;
+        }
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.manifest_save)
                 .setMessage(R.string.manifest_save_msg)
@@ -366,25 +390,149 @@ public class ManifestEditorActivity extends BaseActivity implements AssistantCon
                 .show();
     }
 
-    private void save(String xml) {
+    private void save(final String xml) {
         status.setText(R.string.manifest_saving);
         exec.execute(() -> {
             try {
-                byte[] binary = AbxUtil.encodeString(xml);
-                if (binary == null || binary.length == 0) throw new Exception("encoding produced no bytes");
+                // 1. the manifest that is in the APK right now, for the diff, the backup and the types.
+                JsonObject readArgs = new JsonObject();
+                readArgs.addProperty("session", session);
+                readArgs.addProperty("entry", "AndroidManifest.xml");
+                JsonObject entryRead = structured(registry.call("mp_apk_read_entry", readArgs));
+                if (!entryRead.has("base64")) throw new Exception(getString(R.string.manifest_not_binary));
+                final byte[] original = android.util.Base64.decode(entryRead.get("base64").getAsString(),
+                        android.util.Base64.DEFAULT);
+                final AxmlCodec.Document before = AxmlCodec.decode(original);
+                final String beforeText = AxmlCodec.toText(before);
+
+                if (beforeText.equals(xml)) {
+                    runOnUiThread(() -> status.setText(R.string.manifest_no_change));
+                    return;
+                }
+
+                // 2. encode the edit as Android binary XML, keeping every attribute and namespace.
+                AxmlCodec.Document requested = AxmlCodec.parseText(xml);
+                AxmlCodec.inheritTypes(requested, before);
+                final byte[] encoded = AxmlCodec.encode(requested);
+
+                // 3. read back what was produced and compare it with the edit that was asked for.
+                String problem = AxmlCodec.verify(requested, encoded);
+                if (problem != null) {
+                    refuse(getString(R.string.manifest_refused, problem));
+                    return;
+                }
+
+                final String diff = diffOf(beforeText, xml);
+                final String backupPath = backup(original);
+
+                // 4. only now touch the APK.
                 JsonObject args = new JsonObject();
                 args.addProperty("session", session);
                 args.addProperty("entry", "AndroidManifest.xml");
-                args.addProperty("base64", android.util.Base64.encodeToString(binary, android.util.Base64.NO_WRAP));
+                args.addProperty("base64", android.util.Base64.encodeToString(encoded, android.util.Base64.NO_WRAP));
                 JsonObject r = structured(registry.call("mp_apk_write_entry", args));
-                final int size = r.has("size") ? r.get("size").getAsInt() : binary.length;
-                runOnUiThread(() -> status.setText(getString(R.string.manifest_saved, size)));
+                final int size = r.has("size") ? r.get("size").getAsInt() : encoded.length;
+                final int was = original.length;
+                runOnUiThread(() -> {
+                    status.setText(getString(R.string.manifest_saved, size));
+                    showSaved(size, was, diff, backupPath);
+                });
             } catch (Exception e) {
-                final String msg = e.getMessage();
                 AgentLog.logThrowable(this, "manifest_save", e);
-                runOnUiThread(() -> status.setText(getString(R.string.manifest_save_failed, msg)));
+                String msg = e.getMessage();
+                refuse(getString(R.string.manifest_refused, msg == null ? e.toString() : msg));
             }
         });
+    }
+
+    /** Round-trips the text through the encoder; returns null when it comes back identical. */
+    private static String selfCheck(String xml, AxmlCodec.Document original) {
+        try {
+            AxmlCodec.Document requested = AxmlCodec.parseText(xml);
+            AxmlCodec.inheritTypes(requested, original);
+            return AxmlCodec.verify(requested, AxmlCodec.encode(requested));
+        } catch (Exception e) {
+            return e.getMessage() == null ? e.toString() : e.getMessage();
+        }
+    }
+
+    /** Refuses the write, says exactly why, and leaves the editor text untouched. */
+    private void refuse(String reason) {
+        AgentLog.log(this, "manifest_save_refused", reason);
+        runOnUiThread(() -> {
+            status.setText(reason);
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.manifest_refused_title)
+                    .setMessage(reason)
+                    .setPositiveButton(android.R.string.ok, null)
+                    .show();
+        });
+    }
+
+    private String diffOf(String before, String after) {
+        List<String> left = linesOf(before);
+        List<String> right = linesOf(after);
+        boolean leftNl = before.endsWith("\n");
+        boolean rightNl = after.endsWith("\n");
+        List<TextDiffEngine.DiffLine> rows = TextDiffEngine.buildDiff(left, leftNl, right, rightNl,
+                TextDiffEngine.IgnoreMode.NONE, true);
+        return TextDiffEngine.toUnifiedDiff(rows, left, right,
+                "AndroidManifest.xml (before)", "AndroidManifest.xml (after)", leftNl, rightNl);
+    }
+
+    private static List<String> linesOf(String text) {
+        List<String> out = new ArrayList<>();
+        if (text.isEmpty()) return out;
+        for (String line : text.split("\n", -1)) out.add(line);
+        if (!out.isEmpty() && out.get(out.size() - 1).isEmpty()) out.remove(out.size() - 1);
+        return out;
+    }
+
+    /** Keeps the manifest exactly as it was before the write, next to the APK when that is writable. */
+    private String backup(byte[] original) {
+        try {
+            File dir = null;
+            if (openedSource != null) {
+                File parent = new File(openedSource).getParentFile();
+                if (parent != null) {
+                    File candidate = new File(parent, ".studio-backups");
+                    if (candidate.isDirectory() || candidate.mkdirs()) dir = candidate;
+                }
+            }
+            if (dir == null) {
+                dir = new File(getFilesDir(), "manifest-backups");
+                if (!dir.isDirectory() && !dir.mkdirs()) return null;
+            }
+            String stamp = new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date());
+            File out = new File(dir, "AndroidManifest-" + stamp + ".xml");
+            try (FileOutputStream f = new FileOutputStream(out)) {
+                f.write(original);
+            }
+            return out.getAbsolutePath();
+        } catch (Exception e) {
+            AgentLog.logThrowable(this, "manifest_backup", e);
+            return null;
+        }
+    }
+
+    private void showSaved(int size, int was, String diff, String backupPath) {
+        StringBuilder body = new StringBuilder();
+        body.append(getString(R.string.manifest_saved_diff, size, was)).append('\n');
+        body.append(backupPath == null ? getString(R.string.manifest_backup_none)
+                : getString(R.string.manifest_backup_at, backupPath));
+        TextView view = new TextView(this);
+        view.setTextSize(11f);
+        view.setTypeface(Typeface.MONOSPACE);
+        view.setText(body + "\n\n" + (diff.isEmpty() ? "" : diff));
+        view.setPadding(dp(14), dp(10), dp(14), dp(10));
+        view.setTextIsSelectable(true);
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(view);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.manifest_diff_title)
+                .setView(scroll)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
     }
 
     private int dp(int v) {
