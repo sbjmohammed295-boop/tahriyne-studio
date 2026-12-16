@@ -1,0 +1,31 @@
+# Reading and changing Python
+
+Read Python by following the data: what goes in, what is returned, what is mutated on the way.
+
+## Structure
+Indentation is the block structure; a dedent ends the block, and a mixed-indent file is broken.
+Module level runs top to bottom at import time, so a side effect at module scope happens once, at
+import, not when a function is called. Decorators wrap the function they sit above. `async def`
+returns a coroutine that must be awaited, and calling it without awaiting does nothing.
+
+## Traps
+- Mutable default arguments (`def f(x=[])`) are shared across calls.
+- Late binding in closures and loops: a lambda or inner function sees the final value, not the value
+  at definition.
+- `is` compares identity, `==` compares value; `is` with small integers and interned strings lies.
+- Shallow copies: `list(a)` and `a[:]` copy one level; nested objects stay shared.
+- Truthiness: empty containers, `0`, `""`, `None` are false, so `if value:` can skip a legitimate 0.
+- Exceptions: a bare `except:` swallows everything including Ctrl-C; `except Exception` does not
+  catch `KeyboardInterrupt` or `SystemExit`.
+- Integer division and float rounding differ between Python 2 and 3; assume 3 unless the file says
+  otherwise.
+- File handles and connections need `with`, or they leak on the error path.
+
+## Making a change
+Prefer the standard library over a new dependency. Keep the change inside the function that owns the
+behaviour; do not restructure a module to fix one line. Match the file's existing style for naming,
+typing and error handling. When the fix changes a return shape, find every caller you can see in the
+open project and say which ones need the same change.
+
+State the command that would prove it (a function call, a small script, an existing test) rather
+than claiming it works.

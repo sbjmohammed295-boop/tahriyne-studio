@@ -66,7 +66,7 @@ public class McpToolRegistry {
 
     /** Reading and finding are needed everywhere, so these are never left out. */
     private static final java.util.List<String> CORE = java.util.List.of(
-            "mp_file_list_roots", "mp_file_list", "mp_file_read_text", "mp_file_search");
+            "mp_file_list_roots", "mp_file_list", "mp_file_read_text", "mp_file_search", "mp_open_file_read");
 
     public static String groupOf(String name) {
         if (name == null) return GROUP_FILE;
@@ -139,6 +139,7 @@ public class McpToolRegistry {
             case "mp_file_list": return fileTools.list(args);
             case "mp_file_info": return fileTools.info(args);
             case "mp_file_read_text": return fileTools.readText(args);
+            case "mp_open_file_read": return fileTools.readOpenFile(args);
             case "mp_file_read_bytes": return fileTools.readBytes(args);
             case "mp_file_write_text": return fileTools.writeText(args);
             case "mp_file_write_bytes": return fileTools.writeBytes(args);
@@ -273,6 +274,11 @@ public class McpToolRegistry {
         put("mp_file_info",
                 "Get file/folder details: type, size, dates, permissions and SHA-256 for files.",
                 schema("path"));
+        put("mp_open_file_read",
+                "Read the file the user has open in an editor, in full or in numbered line windows, including a Smali class that has no path on disk. Returns total_lines, has_more and next_start_line; read again with that start_line until has_more is false before judging or changing the file.",
+                schemaProps(new String[]{},
+                        "start_line", "integer", "1-based first line to return (default 1)",
+                        "max_lines", "integer", "Maximum number of lines to return (default 400)"));
         put("mp_file_read_text",
                 "Read a text file (UTF-8, up to 10 MiB). Optional line windowing.",
                 schemaProps(new String[]{"path"},

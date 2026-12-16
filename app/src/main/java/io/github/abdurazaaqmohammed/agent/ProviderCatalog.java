@@ -1,0 +1,72 @@
+package io.github.abdurazaaqmohammed.agent;
+
+import java.util.List;
+
+/**
+ * The AI providers this build knows how to talk to, with the facts the settings screen needs.
+ *
+ * Plain data, so it can be read and tested without a phone: the base URL each provider expects, whether
+ * it needs a key at all, and which of its models are free. Nothing here contacts anything.
+ */
+public final class ProviderCatalog {
+
+    public static final class Provider {
+        public final String id;
+        public final String label;
+        public final String baseUrl;
+        public final boolean needsKey;
+        public final boolean free;
+        public final String defaultModel;
+
+        Provider(String id, String label, String baseUrl, boolean needsKey, boolean free, String defaultModel) {
+            this.id = id;
+            this.label = label;
+            this.baseUrl = baseUrl;
+            this.needsKey = needsKey;
+            this.free = free;
+            this.defaultModel = defaultModel == null ? "" : defaultModel;
+        }
+
+        public String display() {
+            return free ? label + " - free" : needsKey ? label : label + " - no key";
+        }
+    }
+
+    private static final List<Provider> ALL = List.of(
+            new Provider("pollinations", "Pollinations", "https://text.pollinations.ai/openai", false, true, "openai-fast"),
+            new Provider("flm", "FLM (stonech.at)", "https://flm.stonech.at/v1", false, true, "auto"),
+            new Provider("blockrun", "BlockRun", "https://blockrun.ai/api/v1", false, true, "nvidia/nemotron-3.5-lightning"),
+            new Provider("gemini", "Gemini (Google)", "https://generativelanguage.googleapis.com/v1beta/openai", true, false, ""),
+            new Provider("opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", true, false, ""),
+            new Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", true, false, ""),
+            new Provider("openai", "OpenAI", "https://api.openai.com/v1", true, false, "gpt-4o-mini"),
+            new Provider("groq", "Groq", "https://api.groq.com/openai/v1", true, false, ""));
+
+    private ProviderCatalog() {
+    }
+
+    public static List<Provider> all() {
+        return ALL;
+    }
+
+    /** The provider whose base URL matches, or null: used to restore a saved key when switching back. */
+    public static Provider byUrl(String url) {
+        if (url == null) return null;
+        String trimmed = url.trim();
+        for (Provider p : ALL) if (p.baseUrl.equalsIgnoreCase(trimmed)) return p;
+        return null;
+    }
+
+    public static Provider byId(String id) {
+        if (id == null) return null;
+        for (Provider p : ALL) if (p.id.equals(id)) return p;
+        return null;
+    }
+
+    /** The free providers, in the order the settings screen offers them. */
+    public static List<Provider> freeOnes() {
+        java.util.ArrayList<Provider> out = new java.util.ArrayList<>();
+        for (Provider p : ALL) if (p.free) out.add(p);
+        return out;
+    }
+}

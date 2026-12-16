@@ -311,6 +311,24 @@
             android:exported="false">
         </activity>
         <activity
+            android:name="io.github.abdurazaaqmohammed.agent.AgentLogActivity"
+            android:label="@string/agent_log_title"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false">
+        </activity>
+        <service
+            android:name="io.github.abdurazaaqmohammed.agent.AgentActivityService"
+            android:foregroundServiceType="dataSync"
+            android:exported="false">
+        </service>
+        <activity
+            android:name="io.github.abdurazaaqmohammed.feature.video.StudioEditorActivity"
+            android:label="@string/studio_editor_title"
+            android:taskAffinity="io.github.abdurazaaqmohammed.MPManager.videoeditor"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false">
+        </activity>
+        <activity
             android:theme="@style/Theme.Material3.DayNight.NoActionBar"
             android:name="io.github.abdurazaaqmohammed.feature.system.shell.CommandShellActivity"
             android:label="@string/command_shell"

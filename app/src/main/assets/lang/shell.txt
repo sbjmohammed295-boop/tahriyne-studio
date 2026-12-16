@@ -1,0 +1,29 @@
+# Reading and changing shell scripts
+
+Read shell as a sequence of processes: each line starts a program, the shell decides the arguments
+and the redirections, and quoting decides what the program actually receives.
+
+## Structure
+`#!/bin/sh` or `#!/usr/bin/env bash` fixes the interpreter; POSIX `sh` has no arrays, no `[[ ]]`, no
+`local` in the standard. Functions take no declared parameters: they read `$1`, `$2`. `set -e`
+stops on a failing command, `set -u` on an unset variable, `set -o pipefail` on a failing stage in a
+pipe; without all three, a script hides its own failures.
+
+## Traps
+- Unquoted `$var` splits on spaces and globs; always quote unless splitting is the point.
+- `"$@"` preserves arguments, `"$*"` joins them into one.
+- `[` is a command; `[[` is a shell keyword with different rules. `-eq` is numeric, `=` is string.
+- Pipelines run in subshells in POSIX sh: a variable set inside a pipe is lost afterwards.
+- Command substitution strips trailing newlines; `read` in a loop with `for` over `$(cat file)` breaks
+  on spaces. Use `while IFS= read -r line`.
+- Exit codes: `if cmd; then` tests success; `cmd || true` hides a failure on purpose.
+- Redirections: `2>&1` must come after the `>` it refers to. `>` truncates before the command runs.
+- `rm -rf "$dir/"` with an empty `$dir` deletes the root; guard destructive paths before running.
+
+## Making a change
+Keep the script's existing dialect (do not introduce bashisms into a `sh` script). Quote new
+variables. Prefer failing loudly over continuing silently. When a change touches a destructive or
+irreversible command, show the exact command that would run and stop for the user to approve it
+rather than running it.
+
+Never claim a script works because it reads correctly; name the command that would prove it.

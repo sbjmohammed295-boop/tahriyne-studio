@@ -33,6 +33,7 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
 
 
     private EditText url, key, filter;
+    private CheckBox freeOnly;
     private TextView status;
     private LinearLayout list;
     private List<AgentStore.Entry> models;
@@ -74,6 +75,11 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
         status = new TextView(this);
         status.setTextSize(13f);
         col.addView(status);
+        freeOnly = new CheckBox(this);
+        freeOnly.setText(io.github.abdurazaaqmohammed.MPManager.R.string.agent_model_free_only);
+        freeOnly.setTextSize(13f);
+        col.addView(freeOnly, new LinearLayout.LayoutParams(-1, -2));
+        freeOnly.setOnCheckedChangeListener((v, checked) -> render());
         filter = edit(col, "Filter models", "");
         filter.addTextChangedListener(new TextWatcher() {
             public void beforeTextChanged(CharSequence s, int a, int c, int d) { }
@@ -110,33 +116,28 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
                 ? new LinearLayout.LayoutParams(0, -2, 1f) : new LinearLayout.LayoutParams(-1, -2));
     }
 
-    private static final String[][] PRESETS = {
-            {"Gemini (Google)", "https://generativelanguage.googleapis.com/v1beta/openai", ""},
-            {"FREE, no key: Pollinations", "https://text.pollinations.ai/openai", "openai-fast"},
-            {"FREE, no key: FLM (stonech.at)", "https://flm.stonech.at/v1", "auto"},
-            {"FREE, no key: BlockRun", "https://blockrun.ai/api/v1", "nvidia/nemotron-3.5-lightning"},
-            {"Key: OpenCode Zen", "https://opencode.ai/zen/v1", ""},
-            {"Key: OpenRouter", "https://openrouter.ai/api/v1", ""},
-            {"Key: OpenAI", "https://api.openai.com/v1", "gpt-4o-mini"},
-            {"Key: Groq", "https://api.groq.com/openai/v1", ""},
-    };
-
     private void pickPreset() {
-        String[] names = new String[PRESETS.length];
-        for (int i = 0; i < PRESETS.length; i++) names[i] = PRESETS[i][0];
+        java.util.List<ProviderCatalog.Provider> catalog = ProviderCatalog.all();
+        String[] names = new String[catalog.size()];
+        for (int i = 0; i < catalog.size(); i++) names[i] = catalog.get(i).display();
         new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                 .setTitle("Provider")
                 .setItems(names, (d, i) -> {
-                    url.setText(PRESETS[i][1]);
-                    boolean free = PRESETS[i][0].startsWith("FREE");
-                    if (free) key.setText("");
-                    if (!PRESETS[i][2].isEmpty()) {
-                        AgentStore.prefs(this).edit().putString(AgentStore.P_MODEL, PRESETS[i][2]).apply();
+                    ProviderCatalog.Provider chosen = catalog.get(i);
+                    rememberCurrentProvider();
+                    AgentStore.Provider saved = AgentStore.provider(this, chosen.id);
+                    AgentStore.setCurrentProvider(this, chosen.id);
+                    url.setText(saved != null && !saved.url.isEmpty() ? saved.url : chosen.baseUrl);
+                    key.setText(saved != null ? saved.key : "");
+                    String model = saved != null && !saved.model.isEmpty() ? saved.model : chosen.defaultModel;
+                    boolean free = chosen.free;
+                    if (!model.isEmpty()) {
+                        AgentStore.prefs(this).edit().putString(AgentStore.P_MODEL, model).apply();
                         boolean have = false;
-                        for (AgentStore.Entry e : models) if (e.id.equals(PRESETS[i][2])) have = true;
+                        for (AgentStore.Entry e : models) if (e.id.equals(model)) have = true;
                         if (!have) {
                             AgentStore.Entry e = new AgentStore.Entry();
-                            e.id = PRESETS[i][2];
+                            e.id = model;
                             e.selected = true;
                             models.add(0, e);
                             AgentStore.save(this, models);
@@ -155,6 +156,22 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
         AgentStore.prefs(this).edit()
                 .putString(AgentStore.P_URL, fixed)
                 .putString(AgentStore.P_KEY, key.getText().toString().trim()).apply();
+        rememberCurrentProvider();
+    }
+
+    /**
+     * Keep this provider's key and model under its own name, so choosing another provider later
+     * brings them back instead of leaving an empty box and a lost key.
+     */
+    private void rememberCurrentProvider() {
+        ProviderCatalog.Provider known = ProviderCatalog.byUrl(url.getText().toString());
+        if (known == null) return;
+        AgentStore.Provider p = new AgentStore.Provider();
+        p.id = known.id;
+        p.url = AgentClient.normalizeBaseUrl(url.getText().toString());
+        p.key = key.getText().toString().trim();
+        p.model = AgentStore.prefs(this).getString(AgentStore.P_MODEL, "");
+        AgentStore.saveProvider(this, p);
     }
 
     private void setStatus(String s) {
@@ -239,8 +256,11 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
         list.removeAllViews();
         String f = filter.getText().toString().trim().toLowerCase();
         int shown = 0;
+        ProviderCatalog.Provider provider = ProviderCatalog.byUrl(url.getText().toString());
+        boolean providerIsFree = provider != null && provider.free;
         for (AgentStore.Entry e : models) {
             if (!f.isEmpty() && !e.id.toLowerCase().contains(f)) continue;
+            if (freeOnly != null && freeOnly.isChecked() && !ModelNames.isFree(e.id, providerIsFree)) continue;
             if (++shown > 400) break;
             CheckBox cb = new CheckBox(this);
             String label = e.id + (e.status == AgentStore.ST_FAIL && !e.error.isEmpty() ? "\n" + e.error : "");

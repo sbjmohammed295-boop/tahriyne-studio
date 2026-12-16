@@ -42,6 +42,57 @@ public final class AgentStore {
         return new AgentClient(p.getString(P_URL, ""), p.getString(P_KEY, ""), p.getString(P_MODEL, ""));
     }
 
+    /**
+     * One provider's own settings. Each provider keeps its key and its model, so switching between
+     * them does not wipe the other one: a free provider for everyday use and a keyed one for the
+     * hard questions both stay configured.
+     */
+    public static final class Provider {
+        public String id = "";
+        public String url = "";
+        public String key = "";
+        public String model = "";
+    }
+
+    private static String providerKey(String id) {
+        return "agent_provider_" + (id == null ? "" : id);
+    }
+
+    public static String currentProvider(Context c) {
+        return prefs(c).getString("agent_provider_current", "");
+    }
+
+    public static void setCurrentProvider(Context c, String id) {
+        prefs(c).edit().putString("agent_provider_current", id == null ? "" : id).apply();
+    }
+
+    /** The saved settings for one provider, or null when it was never configured. */
+    public static Provider provider(Context c, String id) {
+        if (id == null || id.isEmpty()) return null;
+        String raw = prefs(c).getString(providerKey(id), "");
+        if (raw == null || raw.isEmpty()) return null;
+        try {
+            JsonObject o = JsonParser.parseString(raw).getAsJsonObject();
+            Provider p = new Provider();
+            p.id = id;
+            p.url = o.has("url") ? o.get("url").getAsString() : "";
+            p.key = o.has("key") ? o.get("key").getAsString() : "";
+            p.model = o.has("model") ? o.get("model").getAsString() : "";
+            return p;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static void saveProvider(Context c, Provider p) {
+        if (p == null || p.id == null || p.id.isEmpty()) return;
+        JsonObject o = new JsonObject();
+        o.addProperty("url", p.url == null ? "" : p.url);
+        o.addProperty("key", p.key == null ? "" : p.key);
+        o.addProperty("model", p.model == null ? "" : p.model);
+        prefs(c).edit().putString(providerKey(p.id), o.toString()).apply();
+    }
+
     public static List<Entry> load(Context c) {
         List<Entry> out = new ArrayList<>();
         try {

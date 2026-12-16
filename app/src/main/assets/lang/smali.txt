@@ -1,0 +1,53 @@
+# Reading Smali source that is open in the editor
+
+You are looking at Smali, the assembly-like text form of Dalvik bytecode. It is not Java and it is
+not a language with abstractions: every line is one instruction operating on registers. Read it as a
+list of operations on a fixed set of typed slots, and describe what the code does in those terms.
+
+## Structure
+A class file starts with `.class` (access flags plus the type descriptor), then `.super`, optional
+`.implements` and `.source`, then `.field` declarations, then `.method` blocks, and ends with
+`.end class`. Inside a method: `.registers` or `.locals` fixes the register count, `.param` names
+arguments, `.prologue` and `.line` carry debug info, `.annotation` blocks attach metadata, and
+`.catch` declares exception ranges.
+
+Type descriptors are the alphabet: `V` void, `Z` boolean, `B` byte, `S` short, `C` char, `I` int,
+`J` long, `F` float, `D` double, `Lpackage/Class;` an object, `[X` an array of X. A method signature
+is `name(params)return`, for example `getIntent()Landroid/content/Intent;`.
+
+## Reading a method
+Registers hold parameters first when `.registers` is used; with `.locals`, parameter registers are
+the last N of the total. `p0` is `this` in an instance method and the first argument in a static
+one; `v0`, `v1` are locals. Instructions are prefixed by type: `move*`, `const*`, `iget`/`iput`
+(instance fields), `sget`/`sput` (static fields), `invoke-virtual` (normal instance call),
+`invoke-direct` (private or constructor), `invoke-static`, `invoke-interface`, `invoke-super`,
+`if-*` and `goto`, `return-*`, `new-instance`, `check-cast`, `instance-of`, `array-length`,
+`aget`/`aput` for arrays, `monitor-enter`/`exit` for synchronized blocks, `throw`.
+`/range` variants take consecutive registers; `/2addr` forms read and write the first register.
+
+To understand a branch, follow the labels (`:cond_0`, `:goto_1`). `switch` uses `packed-switch` or
+`sparse-switch` plus a payload table at the end of the method.
+
+## Traps that cause wrong answers
+- Register width: `long` and `double` occupy two registers, so `move-wide` and `add-long` appear
+  where the source had one variable. Do not assume consecutive `v` numbers are separate values.
+- `const/4`, `const/16`, `const/high16` and `const-string` differ in range, not meaning.
+- String literals are always in double quotes after `const-string`; the index is not a value.
+- A method's real behaviour often lives in the superclass: if a call is `invoke-super`, the code
+  here is only the override.
+- `iget-object` returns a reference that may be null; the null check is usually a separate `if-eqz`
+  a few lines later.
+- Inlined lambdas appear as synthetic `access$` methods or `$lambda$` names; they are ordinary code,
+  just named by the compiler.
+- Debug info can be stripped: missing `.line` and `.local` does not mean the code is wrong.
+
+## Making a change
+Only propose a change when the user's intent maps to a specific instruction or literal you can see.
+State the exact `.method` and the exact line you would change, what the instruction was, and what it
+becomes. Keep the change minimal: one literal, one branch condition, one call target. Do not invent
+instructions that are not in the class's vocabulary, do not add registers the method does not have,
+and do not change `.registers`/`.locals` unless you also account for every existing use. If the
+change needs a new register, say so and stop rather than guessing.
+
+Never present Smali as Java, and never claim a Smali change is verified: it compiles or it does not,
+and only a build and a run can say.

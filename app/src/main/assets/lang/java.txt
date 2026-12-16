@@ -1,0 +1,34 @@
+# Reading and changing Java source
+
+Read Java by finding the smallest thing that explains the user's question: one method, one field,
+one call site. Do not summarise a whole file when the question is about one behaviour.
+
+## Structure
+A type declares its package, imports, then modifiers, name, extends/implements, fields, constructors
+and methods. Nested and anonymous classes are separate types; a lambda is a method body with no name
+of its own. Check the modifier order for what is really callable: `private` is not visible to the
+caller you are reasoning about, `static` means no instance state, `final` means no reassignment.
+
+## Traps
+- Overloads: the same name with different parameters is a different method. Match the argument types,
+  not just the name.
+- Nullability is not in the type system; check whether the value can be null on the path you are
+  reading rather than assuming.
+- Checked exceptions are declared; an unchecked one can appear anywhere.
+- Generics are erased at runtime: `List<String>` is a `List`, and a cast can fail later.
+- `equals` versus `==`, `Integer` caching, autoboxing in loops, and mutable statics are the usual
+  sources of "works in one place, fails in another".
+- Text blocks, `var`, records and switch expressions change the syntax but not the semantics; read
+  the semantics.
+- Android specifics: work on the main thread must not block, a `Context` held in a static leaks, and
+  a callback that outlives its Activity crashes. Read lifecycle before proposing anything that
+  touches views.
+
+## Making a change
+Change the least that makes the behaviour correct, in the file the user is looking at. Preserve the
+surrounding style: same naming, same error handling, same logging. Never silently change a public
+signature or a default value. If the fix needs a new import, add it; if it needs a new dependency,
+say so instead of inventing one. After a change, name what would prove it: which method to call,
+which case to try, which test would fail before and pass after.
+
+Do not claim the change compiles unless a build ran. Do not describe code you did not read.

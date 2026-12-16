@@ -105,6 +105,8 @@ public final class ToolRegistry {
                     R.drawable.ic_circle_exclamation_24, R.string.cat_device, "tools", true, false),
             new Definition("studio_themes", R.string.studio_themes_title, R.string.studio_themes_subtitle,
                     R.drawable.ic_night_mode, R.string.cat_device, "tools", true, false),
+            new Definition("video_editor", R.string.studio_editor_title, R.string.studio_editor_tool_sub,
+                    R.drawable.video_24px, R.string.cat_media, "tools", true, false),
             new Definition("tools_hub_all", R.string.studio_all_tools_title, R.string.studio_all_tools_subtitle,
                     R.drawable.ic_grid, R.string.cat_device, "tools", true, false));
 

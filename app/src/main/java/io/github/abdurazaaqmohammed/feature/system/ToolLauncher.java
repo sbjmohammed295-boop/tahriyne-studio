@@ -114,6 +114,7 @@ public final class ToolLauncher {
             case "web_js_console" -> JavaScriptConsoleActivity.class;
             case "web_project_preview" -> ProjectPreviewActivity.class;
             case "file_crypto" -> io.github.abdurazaaqmohammed.feature.crypto.FileCryptoActivity.class;
+            case "video_editor" -> io.github.abdurazaaqmohammed.feature.video.StudioEditorActivity.class;
             case "tools", "partition_dumper", "jiagu_dumper" -> ToolsHubActivity.class;
             case "recycle_bin", "ftp_server", "network_client", "layout", "color_picker" -> MainActivity.class;
             // No standalone DB browser activity exists: open the file browser at

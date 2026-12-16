@@ -1,0 +1,32 @@
+# Reading and changing JavaScript, including Node.js
+
+Read JavaScript by following values and timing: which function runs, in what order, and what `this`
+is inside it.
+
+## Structure
+A module is a file: CommonJS (`require`, `module.exports`) or ESM (`import`, `export`), not both in
+one file. `async` functions return promises; an unawaited promise runs anyway and its rejection is
+lost. Callbacks, promises and `async/await` can be mixed in one file; find which one the function you
+are reading uses before changing it.
+
+## Traps
+- `var` is function-scoped and hoisted; `let`/`const` are block-scoped. A `const` object can still be
+  mutated.
+- `this` depends on the call site: a method passed as a callback loses its receiver unless bound or
+  called as an arrow inside a class field.
+- `==` coerces (`"1" == 1` is true), `===` does not. `NaN !== NaN`.
+- Objects and arrays are references: a "copy" with spread is shallow.
+- Array methods that look like loops: `forEach` cannot be awaited, `map` returns a new array, `filter`
+  keeps references.
+- Node specifics: the event loop runs timers and I/O callbacks; blocking CPU work stalls everything.
+  `process.env` values are strings. Unhandled rejections can terminate the process depending on the
+  version.
+- JSON round-tripping loses `undefined`, `Date` and functions.
+
+## Making a change
+Match the file's module system and error style. Keep the change inside the function that owns the
+behaviour, and do not convert a callback API to promises as a side effect of a small fix. When the
+change touches shared state or a cache, say what else reads it.
+
+Name the command that would prove the change (a node invocation, an existing test) rather than
+claiming it works.

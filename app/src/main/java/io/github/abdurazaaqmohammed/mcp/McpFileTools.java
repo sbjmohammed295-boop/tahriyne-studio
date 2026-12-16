@@ -181,6 +181,38 @@ public final class McpFileTools {
         return result;
     }
 
+    /**
+     * Read the file the user is looking at, even when it has no path on disk.
+     *
+     * A Smali class opened in the dex editor lives inside the APK, so no path-based tool can reach
+     * it. This reads what the screen published, whole when it fits, otherwise one numbered window at
+     * a time with the exact next start_line. It never returns a silent slice.
+     */
+    public JsonObject readOpenFile(JsonObject args) throws McpJson.McpToolException {
+        if (!io.github.abdurazaaqmohammed.agent.OpenFileBridge.has()) {
+            throw new McpJson.McpToolException("No file is open in an editor right now. Open the file first, then read it.");
+        }
+        String text = io.github.abdurazaaqmohammed.agent.OpenFileBridge.text();
+        String name = io.github.abdurazaaqmohammed.agent.OpenFileBridge.name();
+        int startLine = McpJson.intVal(args, "start_line", 1);
+        int maxLines = McpJson.intVal(args, "max_lines", 0);
+        io.github.abdurazaaqmohammed.agent.TextWindow.Part part =
+                io.github.abdurazaaqmohammed.agent.TextWindow.of(text, startLine, maxLines, 0);
+        JsonObject result = new JsonObject();
+        result.addProperty("file", name);
+        result.addProperty("total_lines", part.totalLines);
+        result.addProperty("start_line", part.firstLine);
+        result.addProperty("end_line", part.lastLine);
+        result.addProperty("has_more", part.hasMore);
+        result.addProperty("next_start_line", part.nextStartLine());
+        result.addProperty("content", part.text);
+        result.addProperty("note", part.hasMore
+                ? "This is one window. Call mp_open_file_read again with start_line=" + part.nextStartLine()
+                + " until has_more is false before you judge or change the file."
+                : "This is the whole file.");
+        return result;
+    }
+
     /** Paged binary read returning base64; mirrors MT's 64 KiB-per-page limit. */
     public JsonObject readBytes(JsonObject args) throws McpJson.McpToolException {
         File file = resolveChecked(McpJson.reqStr(args, "path"), false);
