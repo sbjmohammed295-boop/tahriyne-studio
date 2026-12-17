@@ -1,53 +1,81 @@
-# Reading Smali source that is open in the editor
+# Editing Smali in a decoded project
 
-You are looking at Smali, the assembly-like text form of Dalvik bytecode. It is not Java and it is
-not a language with abstractions: every line is one instruction operating on registers. Read it as a
-list of operations on a fixed set of typed slots, and describe what the code does in those terms.
+Smali is the text form of Dalvik bytecode: one instruction per line, operating on a fixed set of
+typed registers. You are editing a decoded project, not a Java source tree, so the change is a
+register-level change and the rebuild must still verify.
 
-## Structure
-A class file starts with `.class` (access flags plus the type descriptor), then `.super`, optional
-`.implements` and `.source`, then `.field` declarations, then `.method` blocks, and ends with
-`.end class`. Inside a method: `.registers` or `.locals` fixes the register count, `.param` names
-arguments, `.prologue` and `.line` carry debug info, `.annotation` blocks attach metadata, and
-`.catch` declares exception ranges.
+## The workflow, every time
+1. Find the code first: mp_project_search on the class or method name, or on a literal you already
+   know is on screen. Never guess which class holds a string or a method.
+2. Read the whole method before touching it: mp_file_read_text on the file, from the `.method` line to
+   its `.end method`. An edit made from one line of context is how registers get miscounted.
+3. Make the smallest edit that does the job: one literal, one constant, one branch, one call.
+4. Rebuild with mp_project_rebuild, then report the APK path and size. A change is not done until the
+   build succeeds.
 
-Type descriptors are the alphabet: `V` void, `Z` boolean, `B` byte, `S` short, `C` char, `I` int,
-`J` long, `F` float, `D` double, `Lpackage/Class;` an object, `[X` an array of X. A method signature
-is `name(params)return`, for example `getIntent()Landroid/content/Intent;`.
+## Registers
+`.registers N` is the total count, parameters included. `.locals N` counts only the locals, and the
+parameters come after them. In a method with `.locals 3` and two parameters, `v0`-`v2` are locals and
+`p0`, `p1` are the parameters. `p0` is `this` in an instance method, and the first real argument in a
+static one. A long or a double occupies two registers. If you add an instruction that needs a new
+temporary, raise `.registers` or `.locals` by the number you used; a count that is too small fails the
+build with an invalid register error, and it is the most common cause of a broken rebuild.
 
-## Reading a method
-Registers hold parameters first when `.registers` is used; with `.locals`, parameter registers are
-the last N of the total. `p0` is `this` in an instance method and the first argument in a static
-one; `v0`, `v1` are locals. Instructions are prefixed by type: `move*`, `const*`, `iget`/`iput`
-(instance fields), `sget`/`sput` (static fields), `invoke-virtual` (normal instance call),
-`invoke-direct` (private or constructor), `invoke-static`, `invoke-interface`, `invoke-super`,
-`if-*` and `goto`, `return-*`, `new-instance`, `check-cast`, `instance-of`, `array-length`,
-`aget`/`aput` for arrays, `monitor-enter`/`exit` for synchronized blocks, `throw`.
-`/range` variants take consecutive registers; `/2addr` forms read and write the first register.
+## Literals and strings
+`const-string v0, "text"` puts a string reference in a register. To change what is shown, change the
+text between the quotes and nothing else. Escape a quote as `\"`, a backslash as `\\`, and a newline
+as `\n`. `const-string/jumbo` is the same instruction with a wider index; keep whichever the file
+already uses.
 
-To understand a branch, follow the labels (`:cond_0`, `:goto_1`). `switch` uses `packed-switch` or
-`sparse-switch` plus a payload table at the end of the method.
+`const/4`, `const/16`, `const`, `const/high16` carry integers of different widths, `const-wide` carries
+a long in a register pair. If a number does not fit the form the file uses, move up to the wider form
+and give it the extra register.
 
-## Traps that cause wrong answers
-- Register width: `long` and `double` occupy two registers, so `move-wide` and `add-long` appear
-  where the source had one variable. Do not assume consecutive `v` numbers are separate values.
-- `const/4`, `const/16`, `const/high16` and `const-string` differ in range, not meaning.
-- String literals are always in double quotes after `const-string`; the index is not a value.
-- A method's real behaviour often lives in the superclass: if a call is `invoke-super`, the code
-  here is only the override.
-- `iget-object` returns a reference that may be null; the null check is usually a separate `if-eqz`
-  a few lines later.
-- Inlined lambdas appear as synthetic `access$` methods or `$lambda$` names; they are ordinary code,
-  just named by the compiler.
-- Debug info can be stripped: missing `.line` and `.local` does not mean the code is wrong.
+## Method bodies
+A method returns with `return-void`, `return v0` (int, boolean, object), `return-wide v0` (long,
+double) or `return-object v0`. Match the descriptor: `()V` returns void, `()Z` and `()I` return a
+single register, `()J` and `()D` return a pair, and anything starting with `L` or `[` returns an
+object.
 
-## Making a change
-Only propose a change when the user's intent maps to a specific instruction or literal you can see.
-State the exact `.method` and the exact line you would change, what the instruction was, and what it
-becomes. Keep the change minimal: one literal, one branch condition, one call target. Do not invent
-instructions that are not in the class's vocabulary, do not add registers the method does not have,
-and do not change `.registers`/`.locals` unless you also account for every existing use. If the
-change needs a new register, say so and stop rather than guessing.
+Calls are `invoke-virtual` (instance method through the vtable), `invoke-direct` (private method or
+constructor), `invoke-static` (no instance), `invoke-interface` and `invoke-super`. A call that returns
+a value is followed immediately by `move-result` (single), `move-result-wide` (pair) or
+`move-result-object`; without it the result is dropped. The register list before the method reference
+is `{v0, v1}`, and its count must match the descriptor's parameters plus the instance for non-static
+calls.
 
-Never present Smali as Java, and never claim a Smali change is verified: it compiles or it does not,
-and only a build and a run can say.
+Conditions are `if-eq`, `if-ne`, `if-lt`, `if-ge`, `if-gt`, `if-le`, `if-eqz`, `if-nez` and their
+`z` forms against zero, each followed by a label. To make a check always pass, the smallest honest
+edit is to change the branch target to the label the passing path already uses, not to delete
+instructions: deleting leaves orphan registers and labels behind. Keep every label you reference.
+
+## Fields, classes, access flags
+`iget`/`iput` read and write instance fields, `sget`/`sput` static ones; the `-object`, `-wide`,
+`-boolean` and `-byte` variants pick the width and type. A field reference is
+`Lcom/example/Foo;->name:I`, and the type letter must match the field's declaration or the dex
+verifier rejects the class.
+
+`.class public Lcom/example/Foo;` carries the access flags. Changing visibility or `final` changes the
+contract; say so when you do it.
+
+## Resources and the manifest
+Resource ids appear in smali as plain numbers such as `0x7f0b0012`. Do not hand-edit those numbers:
+change the resource itself, in `res/values/strings.xml`, `res/values/colors.xml`, or the layout under
+`res/layout/`, and the id stays the same. Changing a literal in smali changes only that one call site;
+changing the resource changes every call site.
+
+`AndroidManifest.xml` is decoded XML in the project. Adding a permission is one `<uses-permission>`
+element. Changing an activity's `android:exported` or adding an intent filter changes how the system
+launches it, and on recent Android an activity with an intent filter must declare `exported`
+explicitly. A `@string/` or `@drawable/` reference that does not exist fails the build.
+
+## Traps
+- `.locals` or `.registers` too small: invalid register at build time.
+- A missing `move-result` after a call that returns something.
+- A register reused for a different type without a `move-object`, which the verifier rejects.
+- `.line` and `.prologue` are debug info; leave them alone unless you are moving code.
+- Payload instructions (`packed-switch-data`, `sparse-switch-data`, `array-data`) belong to their
+  switch or fill-array instruction; do not move or renumber them by hand.
+- Never edit a `.apk`, `.dex` or `.jar` in place. Edit the decoded project and rebuild it.
+- After a rebuild, report what changed and where. Do not claim the app behaves differently: a build is
+  not a run.

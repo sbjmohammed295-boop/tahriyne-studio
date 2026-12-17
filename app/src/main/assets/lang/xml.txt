@@ -1,0 +1,38 @@
+# Editing decoded Android XML: resources and the manifest
+
+Everything here is inside a decoded project. The rebuild recompiles these files, so a reference that
+does not resolve is a build failure, not a runtime surprise.
+
+## strings.xml and other values files
+`<string name="app_name">Text</string>` is the value behind `@string/app_name`. Rules that break the
+build when broken:
+- An apostrophe must be escaped as `\'` and a double quote as `\"`.
+- A bare `&` must be written `&amp;`; `<` is `&lt;`.
+- `%1$s`, `%2$d` and friends are positional arguments; keep the count and order when you edit text,
+  and write `%%` for a literal percent sign.
+- A leading or trailing space is dropped unless the string is quoted: `<string name="x">" a "</string>`.
+
+`colors.xml` holds `#RRGGBB` or `#AARRGGBB` values. `dimens.xml` holds sizes with units (`16dp`,
+`14sp`). `bools.xml`, `integers.xml` and `arrays.xml` follow the same shape. Changing a value keeps
+the resource id, which is why it is the safe way to change what the app shows.
+
+## Layouts
+A layout is a tree of views. `android:id="@+id/name"` declares an id, `@id/name` refers to one that
+exists elsewhere. `android:text="@string/x"` points at a string, `android:src="@drawable/y"` at an
+image. A view's attributes must be legal for its class: `android:text` on a `LinearLayout` fails the
+build. Namespaces matter: `android:` is the framework, `app:` is the support library, and a custom
+attribute without its namespace is rejected.
+
+## AndroidManifest.xml
+- `<uses-permission android:name="android.permission.X"/>` at the manifest level.
+- `<uses-feature>` declares hardware; it does not grant it.
+- `<application android:label="@string/app_name" android:icon="@mipmap/ic_launcher">` sets identity.
+- An `<activity>` with an intent filter needs `android:exported="true"` on Android 12 and later, or the
+  install is rejected. Without an intent filter, `exported` defaults to false.
+- `android:theme` points at a style; a style that does not exist fails the build.
+- Do not change `package` in a decoded manifest to rename an app: the smali class paths and resource
+  ids are tied to it. Say so if the user asks for a rename.
+
+## After an edit
+Rebuild with mp_project_rebuild. If the build fails, read its message: a missing resource, a bad
+reference or a malformed attribute is almost always the exact line you changed.

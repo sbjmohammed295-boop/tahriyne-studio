@@ -777,9 +777,18 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                 if (live != null) openNow = live.file();
             }
             String pack = LanguagePacks.forFile(requireContext(), openNow);
+            boolean fromProject = false;
+            if (pack == null && !AssistantProject.dir(requireContext()).isEmpty()) {
+                // A decoded project with no file in focus is still smali and resource XML work.
+                pack = LanguagePacks.forProject(requireContext());
+                fromProject = true;
+            }
             if (pack != null) {
-                sb.append("\nLanguage guidance for the open file. Follow it exactly; it describes how to read ")
-                        .append("and change this language, and it outranks your general habits:\n")
+                sb.append(fromProject
+                                ? "\nLanguage guidance for the attached project (smali and resources). Follow it exactly; "
+                                + "it describes how to read and change this code, and it outranks your general habits:\n"
+                                : "\nLanguage guidance for the open file. Follow it exactly; it describes how to read "
+                                + "and change this language, and it outranks your general habits:\n")
                         .append(pack).append('\n');
             }
         } catch (Throwable ignored) {

@@ -24,6 +24,7 @@ public final class LanguagePacks {
     public static final String PYTHON = "python";
     public static final String SHELL = "shell";
     public static final String JAVASCRIPT = "javascript";
+    public static final String XML = "xml";
 
     private static final ConcurrentHashMap<String, String> CACHE = new ConcurrentHashMap<>();
 
@@ -57,6 +58,8 @@ public final class LanguagePacks {
             case "bashrc":
             case "zshrc":
                 return SHELL;
+            case "xml":
+                return XML;
             case "js":
             case "mjs":
             case "cjs":
@@ -95,5 +98,16 @@ public final class LanguagePacks {
     /** The pack for an open file, or null when this file's language has none. */
     public static String forFile(Context context, String file) {
         return load(context, idForFile(file));
+    }
+
+    /**
+     * The pack for a decoded project with no single file in focus: the work there is smali and
+     * resource XML, so those two packs apply. Without this the assistant answered questions about a
+     * project it was holding with no editing guidance at all.
+     */
+    public static String forProject(Context context) {
+        String smali = load(context, SMALI);
+        if (smali == null) return null;
+        return smali;
     }
 }
