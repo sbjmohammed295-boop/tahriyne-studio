@@ -45,6 +45,15 @@ final class AssistantTools {
         } else {
             groups.add(McpToolRegistry.GROUP_FILE);
         }
+        // The assistant itself is where he asks for the whole job - decode this APK, change it, give me
+        // the signed APK - so its own screens carry every tool the job needs, not just the file ones.
+        if (screen.contains("aiagent") || screen.contains("assistant") || screen.contains("chat")
+                || screen.contains("studio")) {
+            groups.add(McpToolRegistry.GROUP_DEX);
+            groups.add(McpToolRegistry.GROUP_APK);
+            groups.add(McpToolRegistry.GROUP_ZIP);
+            groups.add(McpToolRegistry.GROUP_FILE);
+        }
         // A project screen is a project screen even with nothing open: the decompiler and the
         // project browser are where he asks about a decoded APK, so the project tools belong there.
         if (screen.contains("decompile") || screen.contains("project")) {

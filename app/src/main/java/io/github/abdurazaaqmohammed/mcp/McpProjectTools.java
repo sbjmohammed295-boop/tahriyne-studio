@@ -363,6 +363,43 @@ public class McpProjectTools {
         return sb.toString();
     }
 
+    /**
+     * Rebuild the attached project into a signed, installable APK, without asking the user to open a
+     * screen or press a button. This is the second step of the one-tap flow: decode, edit, rebuild.
+     */
+    public JsonObject rebuild(JsonObject args) throws McpJson.McpToolException {
+        String dir = AssistantProject.dir(ctx.context);
+        if (dir == null || dir.isEmpty()) {
+            throw new McpJson.McpToolException("No project is attached, so there is nothing to rebuild. "
+                    + "Decode the APK first with mp_dex_decompile.");
+        }
+        File project = new File(dir);
+        if (!project.isDirectory()) {
+            throw new McpJson.McpToolException("The attached project folder is gone: " + dir);
+        }
+        String outArg = McpJson.str(args, "output", null);
+        File out = outArg != null && !outArg.isEmpty()
+                ? ctx.policy.resolve(outArg)
+                : io.github.abdurazaaqmohammed.agent.ProjectRebuild.outputFor(project);
+        long started = System.currentTimeMillis();
+        try {
+            File signed = io.github.abdurazaaqmohammed.agent.ProjectRebuild.build(ctx.context, project, out);
+            JsonObject result = new JsonObject();
+            result.addProperty("project_dir", project.getPath());
+            result.addProperty("apk", signed.getPath());
+            result.addProperty("bytes", signed.length());
+            result.addProperty("signed", true);
+            result.addProperty("seconds", (System.currentTimeMillis() - started) / 1000.0);
+            result.addProperty("note", "Signed and ready to install. The source APK was never modified. "
+                    + "Tell the user the path and the size, and that installing it needs the signature to "
+                    + "match the installed app or it has to be uninstalled first.");
+            return result;
+        } catch (Throwable e) {
+            String message = e.getMessage() == null ? e.toString() : e.getMessage();
+            throw new McpJson.McpToolException("Rebuild failed: " + message);
+        }
+    }
+
     /** Runs the attached project's own Gradle build through Termux and streams it to the panel. */
     public JsonObject build(JsonObject args) throws McpJson.McpToolException {
         String dir = AssistantProject.dir(ctx.context);

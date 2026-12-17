@@ -101,6 +101,8 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     private McpToolRegistry registry;
     /** The tools sent with this turn: this screen's groups, computed once per turn. */
     private JsonArray turnTools;
+    /** One line under the send button: which model answered, and a free model's hourly limit. */
+    private TextView modelStatus;
     /** The turn in flight, and whether the user stopped it. */
     private volatile AgentClient runningClient;
     private volatile boolean cancelled;
@@ -356,6 +358,12 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         slp.setMarginStart(dp(8));
         row.addView(send, slp);
         composer.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        modelStatus = new TextView(themed());
+        modelStatus.setTextSize(11f);
+        modelStatus.setVisibility(View.GONE);
+        modelStatus.setPadding(dp(8), dp(3), dp(8), 0);
+        modelStatus.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF9AA3AF));
+        composer.addView(modelStatus, new LinearLayout.LayoutParams(-1, -2));
         root.addView(composer, new LinearLayout.LayoutParams(-1, -2));
         // The panel needs the same tools as the full screen: the registry used to be built
         // only for the full screen, so a turn from the panel reached the model with a null
@@ -808,6 +816,10 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                         + "a file first, and never hand the job back to him. mp_project_info gives the layout, mp_project_search "
                         + "finds the name, mp_file_read_text reads the hit, mp_project_write_text makes the change. "
                         + "Say where you looked (the file and the line), then do the next step.\n")
+                .append("- One request is the whole job. When he names an APK and asks for a change, do all of it yourself in one turn: "
+                        + "mp_dex_decompile on that path, then read and edit the files with mp_project_write_text, then mp_project_rebuild "
+                        + "to build and sign it, then report the new APK path and size. Never tell him to go decompile first, never ask "
+                        + "which folder, never hand the steps back to him, and never say a screen must do it.\n")
                 .append("- Never end a turn with a numbered menu of options or a question like which do you prefer, 1 or 2. "
                         + "Choose the step the request needs, do it, and report what you found and changed. "
                         + "If a project is attached, a missing path is not a question: look for it.\n");
@@ -841,7 +853,9 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
      */
     private Reply send(AgentClient client, JsonArray request, JsonArray tools) throws Exception {
         try {
-            return new Reply(client.chat(request, tools), tools);
+            JsonObject message = client.chat(request, tools);
+            rememberModelUsed(client);
+            return new Reply(message, tools);
         } catch (Exception error) {
             if (cancelled) throw new Cancelled();
             AgentErrors.Detail detail = AgentErrors.read(client.getBaseUrl(), error);
@@ -859,8 +873,54 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         }
     }
 
+    /**
+     * When the provider corrected the model id (a dead alias replaced by one it serves), keep the id
+     * that worked, so the next message does not have to discover it again.
+     */
+    private void rememberModelUsed(AgentClient client) {
+        try {
+            String used = client.modelUsed();
+            if (used == null || used.isEmpty()) return;
+            boolean changed = !used.equals(prefs().getString(P_MODEL, ""));
+            if (changed) prefs().edit().putString(P_MODEL, used).apply();
+            boolean free = ModelNames.isFree(used, false);
+            String line = getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_model_status_answered, used)
+                    + (free ? " \u00b7 " + getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_model_status_free) : "");
+            ui.post(() -> {
+                if (getView() == null || !isAdded()) return;
+                if (changed) refreshModelChip();
+                setModelStatus(line);
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** One line under the send button, so which model answered is never a guess. */
+    private void setModelStatus(String text) {
+        if (modelStatus == null) return;
+        if (text == null || text.isEmpty()) {
+            modelStatus.setVisibility(View.GONE);
+            return;
+        }
+        modelStatus.setText(text);
+        modelStatus.setVisibility(View.VISIBLE);
+    }
+
+    /** A free model's hourly limit is the reason a working model "stops": say so, with the wait. */
+    private void noteFreeLimit(AgentErrors.Detail detail, int minutes) {
+        String model = prefs().getString(P_MODEL, "");
+        if (model.isEmpty() || !ModelNames.isFree(model, false)) return;
+        String line = minutes > 0
+                ? getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_model_status_limit, model, minutes)
+                : getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_model_status_limit_unknown, model);
+        ui.post(() -> {
+            if (getView() != null && isAdded()) setModelStatus(line);
+        });
+    }
+
     /** The full text always goes to the error log; the user sees the short true sentence. */
     private void rememberFailure(AgentErrors.Detail detail, Throwable error) {
+        describeHolder = error;
         try {
             AgentLog.logThrowable(requireContext(), "provider " + detail.kind()
                     + " (" + detail.provider() + " HTTP " + detail.status() + ")", error);
@@ -871,6 +931,9 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         } catch (Throwable ignored) {
         }
     }
+
+    /** The failure being shown, so the message can say when it never got past TLS. */
+    private Throwable describeHolder;
 
     private void showFailure(AgentErrors.Detail detail) {
         String text;
@@ -895,13 +958,32 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                                 detail.limit() == null ? "?" : detail.limit(),
                                 detail.remaining() == null ? "?" : detail.remaining()));
                     }
+                    int minutes = AgentErrors.resetMinutes(detail.reset());
                     String reset = AgentErrors.resetText(detail.reset());
-                    if (reset != null) {
+                    if (minutes > 0) {
+                        rate.append(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_error_limit_wait_minutes, minutes));
+                    } else if (reset != null) {
                         rate.append(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_error_limit_reset, reset));
                     }
+                    noteFreeLimit(detail, minutes);
                     rate.append(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_error_limit_hint));
                     text = rate.toString();
                     settings = true;
+                }
+                case BALANCE -> {
+                    // 402: the model is billed and the balance behind it is empty. Saying "failed"
+                    // here would send him looking for a broken app instead of an empty wallet.
+                    settings = true;
+                    text = getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_error_balance,
+                            detail.provider(), detail.status(),
+                            detail.providerMessage().isEmpty() ? detail.full() : detail.providerMessage());
+                }
+                case NETWORK -> {
+                    text = getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_error_network,
+                            detail.provider(),
+                            detail.providerMessage().isEmpty() ? detail.full() : detail.providerMessage())
+                            + (AgentErrors.isTlsProblem(describeHolder) ? " " + getString(
+                            io.github.abdurazaaqmohammed.MPManager.R.string.agent_error_tls) : "");
                 }
                 case OTHER -> text = detail.status() > 0
                         ? getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_error_other,
@@ -1143,7 +1225,8 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
 
     private boolean needsSetup() {
         String url = prefs().getString(P_URL, "");
-        if (url.isEmpty()) return existingGeminiKey().isEmpty();
+        // Nothing configured is not a setup problem any more: the keyless default answers.
+        if (url.isEmpty()) return false;
         return url.startsWith("https://generativelanguage.googleapis.com/") && prefs().getString(P_KEY, "").isEmpty();
     }
 
@@ -2300,7 +2383,13 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         return t.trim();
     }
 
-    /** The provider this turn talks to, with the model chip refreshed to match. */
+    /**
+     * The provider this turn talks to, with the model chip refreshed to match.
+     *
+     * <p>An empty base URL used to mean Gemini with an empty key, which can only answer 401, so a
+     * fresh install looked like every model was broken. It now means the keyless default provider,
+     * and a missing model name means that provider's own default.</p>
+     */
     private AgentClient clientForTurn() {
         SharedPreferences sp = prefs();
         if (sp.getString(P_MODEL, "").isEmpty()) {
@@ -2312,9 +2401,12 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             }
         }
         String endpoint = sp.getString(P_URL, "");
-        return endpoint.isEmpty()
-                ? new AgentClient("https://generativelanguage.googleapis.com/v1beta/openai", existingGeminiKey(), selectedModel())
-                : new AgentClient(endpoint, sp.getString(P_KEY, ""), selectedModel());
+        if (endpoint.isEmpty() && !existingGeminiKey().isEmpty()) {
+            // A key he already saved in the older settings still means Gemini.
+            return new AgentClient("https://generativelanguage.googleapis.com/v1beta/openai",
+                    existingGeminiKey(), selectedModel());
+        }
+        return AgentStore.client(requireContext());
     }
 
     /**

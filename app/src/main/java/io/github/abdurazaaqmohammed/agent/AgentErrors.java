@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  */
 final class AgentErrors {
 
-    enum Kind { AUTH, RATE_LIMIT, TOOLS, OTHER }
+    enum Kind { AUTH, BALANCE, RATE_LIMIT, TOOLS, NETWORK, OTHER }
 
     record Detail(Kind kind, String provider, String host, int status, String providerMessage,
                   String limit, String remaining, String reset, String full) {
@@ -76,8 +76,15 @@ final class AgentErrors {
 
         Kind kind;
         if (status == 401 || status == 403) kind = Kind.AUTH;
+        else if (status == 402) kind = Kind.BALANCE;   // balance empty on a paid model
         else if (status == 429) kind = Kind.RATE_LIMIT;
         else if ((status == 400 || status == 422) && looksLikeToolsComplaint(body)) kind = Kind.TOOLS;
+        else if (status == 0 && (error instanceof java.io.IOException
+                || error instanceof java.net.SocketTimeoutException
+                || error instanceof java.net.UnknownHostException
+                || error instanceof java.security.GeneralSecurityException
+                || error instanceof javax.net.ssl.SSLException
+                || isTlsProblem(error))) kind = Kind.NETWORK;
         else kind = Kind.OTHER;
 
         return new Detail(kind, providerName(endpoint), host(endpoint), status, providerMessage,
@@ -207,6 +214,64 @@ final class AgentErrors {
      * A reset value as a clock time the user can act on. Providers send epoch seconds, epoch
      * milliseconds, or an ISO timestamp; anything else is handed back as it came.
      */
+    /** The provider's wait as whole minutes, for a sentence like "try again in 60 minutes". */
+    static int resetMinutes(String reset) {
+        if (reset == null || reset.isBlank()) return 0;
+        String value = reset.trim();
+        try {
+            long number = Long.parseLong(value);
+            if (number > 100000000000L) number /= 1000L;
+            if (number > 1000000000L) {
+                long seconds = number - System.currentTimeMillis() / 1000L;
+                return seconds <= 0 ? 0 : (int) Math.max(1, Math.round(seconds / 60.0));
+            }
+            if (number <= 0) return 0;
+            return (int) Math.max(1, Math.round(number / 60.0));
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
+    }
+
+    /**
+     * The exception class and message, with the cause chain, so a failure the user can act on
+     * ("Error constructing implementation ... DefaultSSLContextImpl$TLSv13") is never flattened
+     * into a generic "failed".
+     */
+    static String describe(Throwable error) {
+        if (error == null) return "";
+        StringBuilder out = new StringBuilder();
+        Throwable t = error;
+        for (int depth = 0; t != null && depth < 4; depth++) {
+            if (out.length() > 0) out.append(" \u2190 ");
+            out.append(t.getClass().getName());
+            if (t.getMessage() != null && !t.getMessage().isBlank()) {
+                out.append(": ").append(t.getMessage().replaceAll("\\s+", " ").trim());
+            }
+            if (t.getCause() == t) break;
+            t = t.getCause();
+        }
+        String text = out.toString();
+        return text.length() <= 400 ? text : text.substring(0, 400) + "…";
+    }
+
+    /** True when the connection never got as far as the provider: TLS, certificates or providers. */
+    static boolean isTlsProblem(Throwable error) {
+        Throwable t = error;
+        for (int depth = 0; t != null && depth < 4; depth++) {
+            String name = t.getClass().getName();
+            String message = t.getMessage() == null ? "" : t.getMessage();
+            if (name.contains("SSL") || name.contains("Cert") || name.contains("GeneralSecurity")
+                    || message.contains("SSLContext") || message.contains("DefaultSSLContextImpl")
+                    || message.contains("TLSv1") || message.contains("X509")
+                    || message.contains("trust anchor")) {
+                return true;
+            }
+            if (t.getCause() == t) break;
+            t = t.getCause();
+        }
+        return false;
+    }
+
     static String resetText(String reset) {
         if (reset == null || reset.isBlank()) return null;
         String value = reset.trim();

@@ -103,7 +103,9 @@ public class AgentErrorsTest {
     public void aFailureWithoutAStatusIsStillReadable() {
         AgentErrors.Detail detail = AgentErrors.read("https://example.invalid/v1",
                 new java.net.UnknownHostException("example.invalid"));
-        assertEquals(AgentErrors.Kind.OTHER, detail.kind());
+        // A host that cannot be reached is a connection problem, not an unknown provider failure:
+        // the user has to see "check the network", not a generic message.
+        assertEquals(AgentErrors.Kind.NETWORK, detail.kind());
         assertEquals(0, detail.status());
         assertNotNull(detail.providerMessage());
     }
@@ -117,5 +119,32 @@ public class AgentErrorsTest {
         assertEquals("some-host.example", AgentErrors.providerName("https://some-host.example/v1"));
         assertEquals("openrouter.ai/keys", AgentErrors.keyPlace("https://openrouter.ai/api/v1"));
         assertNull(AgentErrors.resetText(null));
+    }
+
+    /**
+     * The failure that made every model look broken on his phone: the platform could not build a TLS
+     * context at all. It must read as a connection problem, carry the exception class, and be
+     * recognisable as TLS so the screen can say it is neither the provider nor the key.
+     */
+    @Test
+    public void aTlsContextThatNeverBuiltIsAConnectionProblemWithItsOwnClass() {
+        Throwable tls = new java.security.NoSuchAlgorithmException(
+                "Error constructing implementation (algorithm: Default, provider: AndroidOpenSSL, "
+                        + "class: com.android.org.conscrypt.DefaultSSLContextImpl$TLSv13)");
+        AgentErrors.Detail detail = AgentErrors.read("https://opencode.ai/zen/v1", tls);
+        assertEquals(AgentErrors.Kind.NETWORK, detail.kind());
+        assertTrue(AgentErrors.isTlsProblem(tls));
+        assertTrue(AgentErrors.describe(tls).contains("java.security.NoSuchAlgorithmException"));
+        assertTrue(AgentErrors.describe(tls).contains("DefaultSSLContextImpl"));
+        assertFalse("a plain rate limit is not a TLS problem",
+                AgentErrors.isTlsProblem(new RuntimeException("HTTP 429 too many requests")));
+    }
+
+    /** A retry-after of an hour reads as 60 minutes, which is what the screen tells him to wait. */
+    @Test
+    public void anHourOfRetryAfterIsSixtyMinutes() {
+        assertEquals(60, AgentErrors.resetMinutes("3600"));
+        assertEquals(0, AgentErrors.resetMinutes(null));
+        assertEquals(0, AgentErrors.resetMinutes("0"));
     }
 }

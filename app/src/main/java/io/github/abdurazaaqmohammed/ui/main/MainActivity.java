@@ -1181,10 +1181,11 @@ public class MainActivity extends BaseActivity implements PaneNavigationControll
         // System locale automatically picks values / values-es / values-ru / values-zh-rCN.
         rss = getResources();
 
-        AppExecutors.io().execute(() -> {
-            Security.addProvider(new BouncyCastleProvider());
-            Security.addProvider(new JavaKeyStoreProvider());
-        });
+        // No Security.addProvider here on purpose. Registering BouncyCastle and the bundled JKS
+        // provider at startup changed the process-wide keystore type, which broke the platform's
+        // default SSLContext on the user's phone (every HTTPS call failed with
+        // NoSuchAlgorithmException on DefaultSSLContextImpl$TLSv13). The APK signing code passes its
+        // providers explicitly instead, so the platform TLS stack stays untouched.
 
         requestPermissionLauncher = registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> { });
 

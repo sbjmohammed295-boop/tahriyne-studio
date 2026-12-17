@@ -34,6 +34,12 @@ public class JavaKeyStoreProvider extends Provider {
         this.put("KeyStore.JKS", JKS.class.getName());
         this.put("KeyStore.CaseExactJKS", CaseExactJKS.class.getName());
         this.put("KeyStore.PKCS12", PKCS12KeyStore.class.getName());
-        Security.setProperty("keystore.type", "jks");
+        // Deliberately NOT Security.setProperty("keystore.type", "jks"). Doing that inside a
+        // constructor changed the keystore type for the whole process as soon as this provider was
+        // registered, and Android builds its default SSLContext on top of a TrustManagerFactory over
+        // the default KeyStore type. On the user's phone that made SSLContext.getInstance("Default")
+        // fail with "Error constructing implementation ... DefaultSSLContextImpl$TLSv13", so every
+        // HTTPS request in the app died before it left the device. Use this provider explicitly
+        // instead: KeyStore.getInstance("JKS", new JavaKeyStoreProvider()).
     }
 }

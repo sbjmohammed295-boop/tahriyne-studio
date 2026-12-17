@@ -202,8 +202,78 @@ public final class AgentClient {
     }
 
     public JsonObject chat(JsonArray messages, JsonArray tools, int readTimeoutMs) throws Exception {
+        try {
+            return send(messages, tools, readTimeoutMs, model);
+        } catch (HttpError first) {
+            // A provider that has moved its model list answers 400 for the old id. Ask it what it
+            // serves now and retry once, so a dead alias is not the end of the conversation.
+            if (first.status == 400 && looksLikeUnknownModel(first.body)) {
+                String fixed = firstServedModel();
+                if (fixed != null && !fixed.equals(model)) {
+                    lastModelUsed = fixed;
+                    return send(messages, tools, readTimeoutMs, fixed);
+                }
+            }
+            // A rate limit is a wait, not a dead model: honour the provider's own number once.
+            if (first.status == 429) {
+                long wait = retryAfterMs(first);
+                if (wait > 0 && wait <= 15000L) {
+                    Thread.sleep(wait);
+                    return send(messages, tools, readTimeoutMs, model);
+                }
+            }
+            throw first;
+        }
+    }
+
+    /** The model id the last successful request actually used, when it differs from the configured one. */
+    private volatile String lastModelUsed = "";
+
+    public String modelUsed() {
+        return lastModelUsed == null || lastModelUsed.isEmpty() ? model : lastModelUsed;
+    }
+
+    /** True when the provider is saying it does not serve this model id any more. */
+    static boolean looksLikeUnknownModel(String body) {
+        if (body == null || body.isEmpty()) return false;
+        String t = body.toLowerCase(java.util.Locale.ROOT);
+        return t.contains("invalid model") || t.contains("model_not_found") || t.contains("model not found")
+                || t.contains("unknown model") || t.contains("not a valid model")
+                || t.contains("does not exist") && t.contains("model")
+                || t.contains("no such model") || t.contains("unsupported model");
+    }
+
+    /** The first model id the provider actually serves right now, or null when it will not say. */
+    private String firstServedModel() {
+        try {
+            java.util.List<String> ids = listModels();
+            return ids.isEmpty() ? null : ids.get(0);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** How long the provider asked us to wait, in milliseconds; 0 when it did not say. */
+    static long retryAfterMs(HttpError error) {
+        try {
+            if (error.retryAfter != null && !error.retryAfter.isBlank()) {
+                return Math.max(0L, Long.parseLong(error.retryAfter.trim()) * 1000L);
+            }
+            if (error.reset != null && !error.reset.isBlank()) {
+                long at = Long.parseLong(error.reset.trim());
+                long now = System.currentTimeMillis() / 1000L;
+                // Some providers send a unix time, some send seconds from now.
+                long seconds = at > 1000000000L ? at - now : at;
+                return Math.max(0L, seconds * 1000L);
+            }
+        } catch (NumberFormatException ignored) {
+        }
+        return 0L;
+    }
+
+    private JsonObject send(JsonArray messages, JsonArray tools, int readTimeoutMs, String modelId) throws Exception {
         JsonObject body = new JsonObject();
-        body.addProperty("model", model);
+        body.addProperty("model", modelId == null ? "" : modelId);
         body.add("messages", messages);
         if (tools != null && tools.size() > 0) {
             body.add("tools", tools);
@@ -237,6 +307,7 @@ public final class AgentClient {
         JsonObject root = JsonParser.parseString(text).getAsJsonObject();
         JsonArray choices = root.getAsJsonArray("choices");
         if (choices == null || choices.size() == 0) throw new Exception("Empty response: " + text);
+        lastModelUsed = modelId == null ? "" : modelId;
         JsonElement msg = choices.get(0).getAsJsonObject().get("message");
         return msg.getAsJsonObject();
     }

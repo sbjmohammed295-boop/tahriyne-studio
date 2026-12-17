@@ -37,9 +37,40 @@ public final class AgentStore {
         return PreferenceManager.getDefaultSharedPreferences(c);
     }
 
+    /**
+     * The client for the saved settings, with a working fallback instead of a dead one.
+     *
+     * <p>The chat used to fall back to Gemini with an empty key when no base URL was set, which can
+     * only ever answer 401, so a fresh install looked like every model was broken. Nothing configured
+     * now means the keyless default provider, and a missing model name means that provider's own
+     * default instead of an empty string in the request body.</p>
+     */
     public static AgentClient client(Context c) {
         SharedPreferences p = prefs(c);
-        return new AgentClient(p.getString(P_URL, ""), p.getString(P_KEY, ""), p.getString(P_MODEL, ""));
+        String url = p.getString(P_URL, "");
+        String key = p.getString(P_KEY, "");
+        String model = p.getString(P_MODEL, "");
+        if (url == null || url.isEmpty()) {
+            ProviderCatalog.Provider free = ProviderCatalog.defaultFree();
+            return new AgentClient(free.baseUrl, "", model == null || model.isEmpty() ? free.defaultModel : model);
+        }
+        if (model == null || model.isEmpty()) {
+            ProviderCatalog.Provider known = ProviderCatalog.byUrl(url);
+            if (known != null && !known.defaultModel.isEmpty()) model = known.defaultModel;
+        }
+        return new AgentClient(url, key == null ? "" : key, model);
+    }
+
+    /** The same client, but a named model overrides the saved one (used after a model id is corrected). */
+    public static AgentClient clientFor(Context c, String modelId) {
+        SharedPreferences p = prefs(c);
+        String url = p.getString(P_URL, "");
+        String key = p.getString(P_KEY, "");
+        if (url == null || url.isEmpty()) {
+            ProviderCatalog.Provider free = ProviderCatalog.defaultFree();
+            return new AgentClient(free.baseUrl, "", modelId == null || modelId.isEmpty() ? free.defaultModel : modelId);
+        }
+        return new AgentClient(url, key == null ? "" : key, modelId);
     }
 
     /**

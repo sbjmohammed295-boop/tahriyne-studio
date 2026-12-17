@@ -33,14 +33,32 @@ public final class ProviderCatalog {
     }
 
     private static final List<Provider> ALL = List.of(
-            new Provider("pollinations", "Pollinations", "https://text.pollinations.ai/openai", false, true, "openai-fast"),
+            // The keyless default first: this is what answers with nothing configured. Checked against
+            // the live endpoint on 2026-12-17 - it answers, and its own headers say 60 requests a minute
+            // and 20000 a day per address.
             new Provider("flm", "FLM (stonech.at)", "https://flm.stonech.at/v1", false, true, "auto"),
-            new Provider("blockrun", "BlockRun", "https://blockrun.ai/api/v1", false, true, "nvidia/nemotron-3.5-lightning"),
+            // Pollinations answers only for its real model ids. "openai-fast" is an alias that now
+            // resolves to a model the service no longer serves, and it answers 400 for it.
+            new Provider("pollinations", "Pollinations", "https://text.pollinations.ai/openai", false, true, "openai"),
+            // BlockRun answers 402 Payment Required (x402) for every chat call now, so it is not a
+            // free provider any more and must never be offered as one.
+            new Provider("blockrun", "BlockRun (paid)", "https://blockrun.ai/api/v1", true, false, ""),
             new Provider("gemini", "Gemini (Google)", "https://generativelanguage.googleapis.com/v1beta/openai", true, false, ""),
             new Provider("opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", true, false, ""),
             new Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", true, false, ""),
             new Provider("openai", "OpenAI", "https://api.openai.com/v1", true, false, "gpt-4o-mini"),
             new Provider("groq", "Groq", "https://api.groq.com/openai/v1", true, false, ""));
+
+    /**
+     * The provider to fall back to when nothing is configured. It has to answer with no key, so the
+     * app is never dead on first run, and it has to be one that actually answers today.
+     */
+    public static Provider defaultFree() {
+        Provider flm = byId("flm");
+        if (flm != null) return flm;
+        List<Provider> free = freeOnes();
+        return free.isEmpty() ? ALL.get(0) : free.get(0);
+    }
 
     private ProviderCatalog() {
     }

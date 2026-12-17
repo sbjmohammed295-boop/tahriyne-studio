@@ -71,13 +71,15 @@ public class McpToolRegistry {
      */
     private static final java.util.List<String> CORE = java.util.List.of(
             "mp_file_list_roots", "mp_file_list", "mp_file_read_text", "mp_file_search", "mp_open_file_read",
-            "mp_project_info", "mp_project_search", "mp_project_write_text", "mp_plan");
+            "mp_project_info", "mp_project_search", "mp_project_write_text", "mp_project_rebuild",
+            "mp_plan");
 
     public static String groupOf(String name) {
         if (name == null) return GROUP_FILE;
         if (name.equals("mp_dex_decompile") || name.equals("mp_project_info")
                 || name.equals("mp_project_search") || name.equals("mp_plan")
-                || name.equals("mp_project_write_text") || name.equals("mp_project_build")
+                || name.equals("mp_project_write_text") || name.equals("mp_project_rebuild")
+                || name.equals("mp_project_build")
                 || name.equals("mp_project_build_stop")
                 || name.equals("mp_apk_decompile_project")) return GROUP_DEX;
         if (name.startsWith("mp_file_")) return GROUP_FILE;
@@ -232,6 +234,7 @@ public class McpToolRegistry {
             case "mp_project_info": return projectTools.projectInfo(args);
             case "mp_project_search": return projectTools.search(args);
             case "mp_project_write_text": return projectTools.writeProjectText(args);
+            case "mp_project_rebuild": return projectTools.rebuild(args);
             case "mp_project_build": return projectTools.build(args);
             case "mp_project_build_stop": return projectTools.stopBuild(args);
             case "mp_plan": return plan(args);
@@ -618,6 +621,11 @@ public class McpToolRegistry {
                 schemaProps(new String[]{"path", "content"},
                         "path", "string", "File inside the attached project (absolute, or relative to the project root)",
                         "content", "string", "The complete new text of the file"));
+        put("mp_project_rebuild",
+                "Rebuild the attached decoded project into a signed, installable APK and return its path."
+                        + " Call it yourself after an edit: never tell the user to rebuild by hand.",
+                schemaProps(new String[0],
+                        "output", "string", "Where to write the APK (default: next to the project, *_rebuilt_signed.apk)"));
         put("mp_project_build",
                 "Build the attached project with its own Gradle wrapper on the phone, through Termux. Output streams"
                         + " into the activity panel line by line and the exit code is reported at the end.",

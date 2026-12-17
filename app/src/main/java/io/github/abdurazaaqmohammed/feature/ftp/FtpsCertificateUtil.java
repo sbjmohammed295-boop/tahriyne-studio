@@ -30,7 +30,6 @@ public class FtpsCertificateUtil {
         if (keystoreFile.exists() && keystoreFile.length() > 0) {
             return keystoreFile;
         }
-        Security.addProvider(new JavaKeyStoreProvider());
         File parent = keystoreFile.getParentFile();
         if (parent != null && !parent.exists()) {
             parent.mkdirs();
@@ -42,7 +41,8 @@ public class FtpsCertificateUtil {
         long oneYear = 365L * 24 * 60 * 60;
         X509Certificate cert = keyGen.getSelfCertificate(x500Name, new Date(), oneYear);
 
-        KeyStore keyStore = KeyStore.getInstance("JKS");
+        // Explicit provider: the platform keystore type stays untouched, so TLS keeps working.
+        KeyStore keyStore = KeyStore.getInstance("JKS", new JavaKeyStoreProvider());
         keyStore.load(null, DEFAULT_PASSWORD);
         keyStore.setKeyEntry(ALIAS, keyGen.getPrivateKey(), DEFAULT_PASSWORD, new X509Certificate[]{cert});
 

@@ -400,17 +400,40 @@ public class AgentSettingsActivity extends BaseActivity implements AssistantCont
         apiKey.setHint(R.string.ap_key_hint);
         apiKey.setSingleLine(true);
         apiKey.setTextSize(13f);
+        // Any OpenAI-compatible endpoint, including one whose /models call fails: the model id can
+        // be typed here, so a provider outside the catalog is still usable.
+        TextView modelHint = label(getString(R.string.ap_model_hint), 12f, MUTED);
+        EditText modelField = new EditText(this);
+        modelField.setText(AgentStore.prefs(this).getString(AgentStore.P_MODEL, ""));
+        modelField.setHint(R.string.ap_model_hint);
+        modelField.setSingleLine(true);
+        modelField.setTextSize(13f);
         box.addView(urlHint);
         box.addView(url);
         box.addView(apiKey);
+        box.addView(modelHint);
+        box.addView(modelField);
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.ap_edit_title)
                 .setView(box)
                 .setPositiveButton(R.string.ap_save, (d, w) -> {
                     String fixed = AgentClient.normalizeBaseUrl(url.getText().toString());
+                    String typedModel = modelField.getText().toString().trim();
                     AgentStore.prefs(this).edit()
                             .putString(AgentStore.P_URL, fixed)
-                            .putString(AgentStore.P_KEY, apiKey.getText().toString().trim()).apply();
+                            .putString(AgentStore.P_KEY, apiKey.getText().toString().trim())
+                            .putString(AgentStore.P_MODEL, typedModel).apply();
+                    if (!typedModel.isEmpty()) {
+                        boolean have = false;
+                        for (AgentStore.Entry e : models) if (e.id.equals(typedModel)) have = true;
+                        if (!have) {
+                            AgentStore.Entry added = new AgentStore.Entry();
+                            added.id = typedModel;
+                            added.selected = true;
+                            models.add(0, added);
+                            AgentStore.save(this, models);
+                        }
+                    }
                     keyField.setText(apiKey.getText().toString().trim());
                     rememberCurrentProvider();
                     paintChips();
@@ -474,7 +497,13 @@ public class AgentSettingsActivity extends BaseActivity implements AssistantCont
                 runOnUiThread(() -> {
                     fetching = false;
                     fetchButton.setEnabled(true);
-                    setStatus(getString(R.string.ap_fetch_failed, String.valueOf(error.getMessage())));
+                    // The class name and the cause chain, not just the message: this is how the
+                    // "models do not work" report turned out to be a TLS context that never built.
+                    String why = AgentErrors.describe(error);
+                    if (AgentErrors.isTlsProblem(error)) {
+                        why = why + "\n" + getString(R.string.ap_fetch_tls);
+                    }
+                    setStatus(getString(R.string.ap_fetch_failed, why));
                     render();
                 });
             }
