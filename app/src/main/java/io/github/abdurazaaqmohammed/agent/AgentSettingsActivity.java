@@ -263,9 +263,13 @@ public class AgentSettingsActivity extends BaseActivity implements AssistantCont
 
     private void paintKeyState() {
         ProviderCatalog.Provider provider = currentProvider();
-        String typed = keyField.getText().toString().trim();
+        String typed = AgentStore.normalizeKey(keyField.getText().toString());
         if (!typed.isEmpty()) {
-            keyState.setText("✓ " + getString(R.string.ap_saved));
+            // Length and last four, not a row of dots: a key that was cut short has to be visible.
+            String summary = AgentStore.keySummary(typed);
+            int bar = summary.indexOf('|');
+            keyState.setText(getString(R.string.ap_key_saved_summary,
+                    Integer.parseInt(summary.substring(0, bar)), summary.substring(bar + 1)));
             keyState.setTextColor(OK);
         } else if (provider != null && provider.needsKey) {
             keyState.setText(getString(R.string.ap_needs_key));
@@ -434,7 +438,7 @@ public class AgentSettingsActivity extends BaseActivity implements AssistantCont
                             AgentStore.save(this, models);
                         }
                     }
-                    keyField.setText(apiKey.getText().toString().trim());
+                    keyField.setText(AgentStore.normalizeKey(apiKey.getText().toString()));
                     rememberCurrentProvider();
                     paintChips();
                     paintKeyState();
@@ -450,7 +454,7 @@ public class AgentSettingsActivity extends BaseActivity implements AssistantCont
         String url = AgentClient.normalizeBaseUrl(AgentStore.prefs(this).getString(AgentStore.P_URL, ""));
         AgentStore.prefs(this).edit()
                 .putString(AgentStore.P_URL, url)
-                .putString(AgentStore.P_KEY, keyField.getText().toString().trim()).apply();
+                .putString(AgentStore.P_KEY, AgentStore.normalizeKey(keyField.getText().toString())).apply();
         rememberCurrentProvider();
     }
 
@@ -460,7 +464,7 @@ public class AgentSettingsActivity extends BaseActivity implements AssistantCont
         AgentStore.Provider p = new AgentStore.Provider();
         p.id = known.id;
         p.url = AgentClient.normalizeBaseUrl(AgentStore.prefs(this).getString(AgentStore.P_URL, ""));
-        p.key = keyField.getText().toString().trim();
+        p.key = AgentStore.normalizeKey(keyField.getText().toString());
         p.model = AgentStore.prefs(this).getString(AgentStore.P_MODEL, "");
         AgentStore.saveProvider(this, p);
     }

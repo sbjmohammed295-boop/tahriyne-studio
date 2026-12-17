@@ -4,6 +4,12 @@ Smali is the text form of Dalvik bytecode: one instruction per line, operating o
 typed registers. You are editing a decoded project, not a Java source tree, so the change is a
 register-level change and the rebuild must still verify.
 
+## Where the files are in this project
+This engine writes the decoded tree with its own layout: classes are under `smali/classes/...` and
+resources under `resources/package_1/res/...`, so a path like `res/values/strings.xml` may not exist
+here. Do not assume a path: call mp_project_search for the file name or the literal, read the path it
+returns, and use that path with mp_file_read_text and mp_project_write_text.
+
 ## The workflow, every time
 1. Find the code first: mp_project_search on the class or method name, or on a literal you already
    know is on screen. Never guess which class holds a string or a method.

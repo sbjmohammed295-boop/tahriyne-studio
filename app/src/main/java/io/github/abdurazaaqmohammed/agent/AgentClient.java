@@ -21,12 +21,18 @@ public final class AgentClient {
 
     public AgentClient(String baseUrl, String apiKey, String model) {
         this.baseUrl = normalizeBaseUrl(baseUrl);
-        this.apiKey = apiKey == null ? "" : apiKey.trim();
+        // Only the outer whitespace a paste adds; the value itself is sent untouched.
+        this.apiKey = io.github.abdurazaaqmohammed.agent.AgentStore.normalizeKey(apiKey);
         this.model = model == null ? "" : model.trim();
     }
 
     public String getBaseUrl() {
         return baseUrl;
+    }
+
+    /** The key this client will send, exactly as stored. Used by the settings screen and its tests. */
+    public String apiKey() {
+        return apiKey;
     }
 
     /**

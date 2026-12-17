@@ -334,6 +334,9 @@
     <string name="ap_search">Search models</string>
     <string name="ap_edit_title">Provider and key</string>
     <string name="ap_model_hint">Model name (any endpoint)</string>
+    <string name="ap_key_saved_summary">✓ saved · %1$d chars, ends %2$s</string>
+    <string name="agent_error_auth_fingerprint">The key the app is holding is %1$d characters and ends with %2$s: compare that with the key at the provider.</string>
+    <string name="agent_error_auth_nokey_stored">No key is stored at all, so the field is empty.</string>
     <string name="ap_url_hint">Service address (Base URL)</string>
     <string name="ap_save">Save</string>
     <string name="ap_pick_keyed">Paste this provider key, then fetch its models.</string>

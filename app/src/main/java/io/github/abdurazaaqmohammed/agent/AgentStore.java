@@ -74,6 +74,34 @@ public final class AgentStore {
     }
 
     /**
+     * The key exactly as typed, minus the whitespace a paste adds at the ends.
+     *
+     * <p>Nothing inside the value is touched: no clipping to a length, no case change, no removal of
+     * punctuation. Every write and every read goes through here, so the string used for /models is
+     * the same string used for chat and the same string the screen reports back.</p>
+     */
+    public static String normalizeKey(String raw) {
+        if (raw == null) return "";
+        int start = 0;
+        int end = raw.length();
+        while (start < end && Character.isWhitespace(raw.charAt(start))) start++;
+        while (end > start && Character.isWhitespace(raw.charAt(end - 1))) end--;
+        return raw.substring(start, end);
+    }
+
+    /**
+     * What is stored, in a form a person can compare with the key at the provider: its length and its
+     * last four characters. Empty when there is no key. A key that was cut short shows a length that
+     * does not match, which a row of dots never could.
+     */
+    public static String keySummary(String key) {
+        String clean = normalizeKey(key);
+        if (clean.isEmpty()) return "";
+        String tail = clean.length() <= 4 ? clean : clean.substring(clean.length() - 4);
+        return clean.length() + "|" + tail;
+    }
+
+    /**
      * One provider's own settings. Each provider keeps its key and its model, so switching between
      * them does not wipe the other one: a free provider for everyday use and a keyed one for the
      * hard questions both stay configured.

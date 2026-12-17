@@ -951,12 +951,22 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             switch (detail.kind()) {
                 case AUTH -> {
                     settings = true;
-                    String key = prefs().getString(P_KEY, "");
+                    String key = AgentStore.normalizeKey(prefs().getString(P_KEY, ""));
                     text = key.isEmpty()
                             ? getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_error_auth_nokey,
                                     detail.provider(), detail.status(), AgentErrors.keyPlace(prefs().getString(P_URL, "")))
                             : getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_error_auth,
                                     detail.provider(), detail.status(), AgentErrors.keyPlace(prefs().getString(P_URL, "")));
+                    // Which key was refused, in terms he can compare with the provider's page: a cut
+                    // key and a rotated key look the same on a screen full of dots.
+                    String summary = AgentStore.keySummary(key);
+                    if (summary.isEmpty()) {
+                        text = text + " " + getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_error_auth_nokey_stored);
+                    } else {
+                        int bar = summary.indexOf('|');
+                        text = text + " " + getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_error_auth_fingerprint,
+                                Integer.parseInt(summary.substring(0, bar)), summary.substring(bar + 1));
+                    }
                 }
                 case RATE_LIMIT -> {
                     StringBuilder rate = new StringBuilder(getString(

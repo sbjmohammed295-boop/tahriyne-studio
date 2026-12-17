@@ -339,6 +339,9 @@
     <string name="ap_search">ابحث في الموديلات</string>
     <string name="ap_edit_title">المزوّد والمفتاح</string>
     <string name="ap_model_hint">اسم الموديل (أي خدمة)</string>
+    <string name="ap_key_saved_summary">✓ محفوظ · %1$d حرفاً، ينتهي بـ %2$s</string>
+    <string name="agent_error_auth_fingerprint">المفتاح اللي عند التطبيق %1$d حرفاً وكينتهي بـ %2$s: قارنو بالمفتاح اللي عند المزود.</string>
+    <string name="agent_error_auth_nokey_stored">ماكاين حتى مفتاح محفوظ، الخانة خاوية.</string>
     <string name="ap_url_hint">عنوان الخدمة (Base URL)</string>
     <string name="ap_save">احفظ</string>
     <string name="ap_pick_keyed">الصق مفتاح هذا المزوّد ثم اجلب موديلاته.</string>
