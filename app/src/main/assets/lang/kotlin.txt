@@ -1,0 +1,16 @@
+KOTLIN, PRACTICALLY
+- A class is class Foo(val name: String) : Bar(); a method is fun greet(who: String): String { ... }
+- Nullability is in the type: String is non-null, String? can be null. A null check appears in smali as
+  if-eqz on the reference before it is used.
+- Properties compile to a private field plus getX()/setX(); val has only the getter.
+- data class adds equals, hashCode, toString and copy; you will see those synthetic methods in smali.
+- object Foo is a singleton with a static INSTANCE field; companion object members are static on the outer class.
+- when is a switch: a dense set of constants becomes packed-switch, otherwise a chain of if-*.
+- Lambdas compile to synthetic classes or invokedynamic, named like Foo$bar$1 or lambda$bar$0.
+  In smali the body is a private synthetic method; editing a lambda means editing that method.
+- Inline functions and reified types are compiled into the caller, so the code you are looking for may live
+  in the calling class, not in the library class.
+- Extension functions are static methods with the receiver as the first parameter.
+- Suspend functions take a Continuation parameter and return Object; the state machine class is Foo$bar$1.
+- After R8, names become a, b, c: search by string literal, resource id or call shape, not by name.
+- To change a literal or a condition, find the const-string or if-* in the smali that the Kotlin line compiled to.

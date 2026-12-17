@@ -395,6 +395,9 @@
     <string name="agent_profile_title">عليّ</string>
     <string name="agent_profile_hint">شنو خاص المساعد يعرف عليك ديما</string>
     <string name="agent_profile_saved">تسجل. من دابا كل جواب كيعرف هادشي.</string>
+    <string name="studio_steps_summary">%1$d خطوات · %2$d ملفات تبدلو</string>
+    <string name="studio_steps_hint">دوس باش تشوف كل خطوة</string>
+    <string name="studio_steps_none">مازال ما كاين حتى خطوة</string>
     <string name="ap_url_hint">عنوان الخدمة (Base URL)</string>
     <string name="ap_save">احفظ</string>
     <string name="ap_pick_keyed">الصق مفتاح هذا المزوّد ثم اجلب موديلاته.</string>

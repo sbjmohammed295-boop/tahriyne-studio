@@ -21,6 +21,7 @@ public final class LanguagePacks {
 
     public static final String SMALI = "smali";
     public static final String JAVA = "java";
+    public static final String KOTLIN = "kotlin";
     public static final String PYTHON = "python";
     public static final String SHELL = "shell";
     public static final String JAVASCRIPT = "javascript";
@@ -53,6 +54,9 @@ public final class LanguagePacks {
                 return SMALI;
             case "java":
                 return JAVA;
+            case "kt":
+            case "kts":
+                return KOTLIN;
             case "py":
             case "pyw":
                 return PYTHON;

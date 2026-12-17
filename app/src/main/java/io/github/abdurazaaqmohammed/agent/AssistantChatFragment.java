@@ -122,6 +122,13 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     private ScreenWatch watch;
     private TextView watchChip;
     private boolean watchConsentPending;
+    /** The output panel for this turn: every tool step, collapsed to one line. */
+    private LinearLayout turnBody;
+    private TextView turnHeader;
+    private int turnSteps;
+    private int turnFiles;
+    private boolean turnOpen;
+    private final java.util.LinkedHashSet<String> turnFilesSeen = new java.util.LinkedHashSet<>();
     private boolean listening;
     /** Continuous voice: listening resumes by itself after each reply, until he stops it. */
     private boolean liveVoice;
@@ -926,7 +933,9 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                         + "The output streams into the activity panel; quote only the lines that matter.\n")
                 .append("- Find before you guess: mp_project_search searches the attached project and the file open in the editor, "
                         + "including a Smali class that has no path on disk, and returns the file, the line and the matching line. "
-                        + "Use it to locate where a name is used rather than assuming.\n")
+                        + "Search by class name, method name, a string literal, a resource id or a manifest value before you name a "
+                        + "path, and say which search found the file you are editing. Every search you run shows in the output "
+                        + "panel with what it matched, so a path you did not find is a path you invented.\n")
                 .append("- When a project is attached, work inside it yourself. Never answer that no file is open, never tell him to open "
                         + "a file first, and never hand the job back to him. mp_project_info gives the layout, mp_project_search "
                         + "finds the name, mp_file_read_text reads the hit, mp_project_write_text makes the change. "
@@ -1825,6 +1834,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             full = output == null ? "" : output;
             String note = ok ? getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_tool_done) : getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_tool_failed_prefix, "");
             title.setText(name + "  \u00b7  " + note.trim());
+            ui.post(() -> countStep(name, title.getText().toString(), ok));
             if (failed) {
                 title.setTextColor(themeColor(com.google.android.material.R.attr.colorError, 0xFFE5484D));
             }
@@ -1848,8 +1858,89 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         }
     }
 
+    /**
+     * Opens the output panel for a turn. He asked to see what the assistant actually does, so every
+     * tool call of the turn lands here: one collapsed line saying how many steps and how many files
+     * changed, and the full list when he taps it. It is also how an invented answer gets caught.
+     */
+    private void beginTurnPanel() {
+        turnSteps = 0;
+        turnFiles = 0;
+        turnOpen = false;
+        turnFilesSeen.clear();
+        if (chat == null) {
+            turnBody = null;
+            turnHeader = null;
+            return;
+        }
+        hideEmptyState();
+        LinearLayout panel = new LinearLayout(themed());
+        panel.setOrientation(LinearLayout.VERTICAL);
+
+        turnHeader = new TextView(themed());
+        turnHeader.setTextSize(11.5f);
+        turnHeader.setTypeface(Typeface.MONOSPACE);
+        turnHeader.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF9AA3AF));
+        android.graphics.drawable.GradientDrawable card = round(0xFF16171E, 12);
+        card.setStroke(Math.max(1, dp(1)), 0xFF262833);
+        turnHeader.setBackground(card);
+        turnHeader.setPadding(dp(12), dp(8), dp(12), dp(8));
+        turnHeader.setText(getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_steps_none));
+
+        turnBody = new LinearLayout(themed());
+        turnBody.setOrientation(LinearLayout.VERTICAL);
+        turnBody.setVisibility(View.GONE);
+        turnBody.setPadding(dp(4), dp(2), dp(4), 0);
+
+        turnHeader.setOnClickListener(v -> {
+            turnOpen = !turnOpen;
+            if (turnBody != null) turnBody.setVisibility(turnOpen ? View.VISIBLE : View.GONE);
+            refreshTurnHeader();
+        });
+
+        panel.addView(turnHeader, new LinearLayout.LayoutParams(-2, -2));
+        panel.addView(turnBody, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-2, -2);
+        params.topMargin = dp(4);
+        params.bottomMargin = dp(2);
+        chat.addView(panel, params);
+        anyBubble = true;
+        if (scroll != null) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private void refreshTurnHeader() {
+        if (turnHeader == null) return;
+        String text = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_steps_summary,
+                turnSteps, turnFiles);
+        if (!turnOpen && turnSteps > 0) {
+            text = text + "  \u00b7  " + getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_steps_hint);
+        }
+        turnHeader.setText(text);
+    }
+
+    /** One finished step: count it, and count the file it changed when it was a write. */
+    private void countStep(String name, String detail, boolean ok) {
+        turnSteps++;
+        String tool = name == null ? "" : name;
+        boolean writes = tool.contains("write") || tool.contains("rebuild") || tool.contains("replace")
+                || tool.contains("set_string") || tool.contains("sign") || tool.contains("install")
+                || tool.contains("decompile") || tool.contains("scaffold");
+        if (ok && writes) {
+            String path = detail == null ? "" : detail.trim();
+            int cut = path.indexOf('/');
+            if (cut >= 0) path = path.substring(cut);
+            turnFilesSeen.add(path.isEmpty() ? tool : path);
+            turnFiles = turnFilesSeen.size();
+        }
+        refreshTurnHeader();
+    }
+
     /** Add a tool row to the chat and hand it back so the caller can report the outcome. */
     private ToolRow addToolRow(String name) {
+        return addToolRow(name, "");
+    }
+
+    private ToolRow addToolRow(String name, String detail) {
         AgentActivityLog.add(AgentActivityLog.Kind.TOOL_START, name);
         if (chat == null) return null;
         hideEmptyState();
@@ -1857,7 +1948,14 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.topMargin = dp(1);
         params.bottomMargin = dp(1);
-        chat.addView(toolRow.row, params);
+        if (turnBody != null) {
+            LinearLayout.LayoutParams inner = new LinearLayout.LayoutParams(-1, -2);
+            inner.topMargin = dp(1);
+            inner.bottomMargin = dp(1);
+            turnBody.addView(toolRow.row, inner);
+        } else {
+            chat.addView(toolRow.row, params);
+        }
         lastWasUser = false;
         anyBubble = true;
         if (scroll != null) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
@@ -3000,6 +3098,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     }
 
     private void onSend() {
+        beginTurnPanel();
         String text = input.getText().toString().trim();
         if ((text.isEmpty() && pending.isEmpty()) || busy.get() || loadingThread) return;
         if (needsSetup()) { refreshSetup(); showSettings(); return; }
@@ -3172,7 +3271,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                 lastStep = step;
                 final ToolRow[] row = new ToolRow[1];
                 ui.post(() -> {
-                    if (isAdded()) row[0] = addToolRow(name);
+                    if (isAdded()) row[0] = addToolRow(name, step);
                 });
                 showWorking(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_working_step, step));
                 if (cancelled) throw new Cancelled();
