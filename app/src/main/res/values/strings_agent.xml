@@ -380,6 +380,10 @@ Answer: %4$s</string>
     <string name="reskin_icon_done">Icon replaced in %1$d densities.</string>
     <string name="reskin_no_strings">No strings.xml in this project.</string>
     <string name="reskin_label_done">Label set to %1$s. Rebuild to see it on the phone.</string>
+    <string name="studio_chat_start_decompile">Decompile this APK for me</string>
+    <string name="studio_chat_start_edit">Change something in the project and rebuild it</string>
+    <string name="studio_chat_start_images">Replace the icon and the images</string>
+    <string name="studio_chat_start_test">Test the model now</string>
     <string name="ap_url_hint">Service address (Base URL)</string>
     <string name="ap_save">Save</string>
     <string name="ap_pick_keyed">Paste this provider key, then fetch its models.</string>

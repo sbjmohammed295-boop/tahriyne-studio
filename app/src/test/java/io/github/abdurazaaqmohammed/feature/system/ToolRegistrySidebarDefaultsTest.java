@@ -49,13 +49,17 @@ public class ToolRegistrySidebarDefaultsTest {
     public void remainingDefaultToolsSectionIsUnchanged() {
         List<String> ids = ToolRegistry.sidebarIds("tools");
         assertEquals(Arrays.asList("tools", "extract", "documents", "recycle_bin",
-                "ftp_server", "network_client", "command_shell", "web_preview_studio"), ids);
+                "ftp_server", "network_client", "command_shell", "system_check",
+                "web_preview_studio", "studio_bg", "studio_apps", "studio_problems",
+                "studio_themes", "video_editor", "tools_hub_all"), ids);
     }
 
     @Test
     public void remainingDefaultPluginsSectionIsUnchanged() {
         List<String> ids = ToolRegistry.sidebarIds("plugins");
-        assertEquals(Arrays.asList("mcp_server", "logcat", "layout", "color_picker"), ids);
+        assertEquals(Arrays.asList("ai_agent", "project_tools", "decompile_engine",
+                "manifest_editor", "edit_app", "error_log", "mcp_server", "logcat",
+                "layout", "color_picker"), ids);
     }
 
     @Test

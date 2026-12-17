@@ -385,6 +385,10 @@
     <string name="reskin_icon_done">الأيقونة تبدلات فـ %1$d كثافة.</string>
     <string name="reskin_no_strings">ماكاين حتى strings.xml فهاد المشروع.</string>
     <string name="reskin_label_done">الاسم ولا %1$s. ركّب باش تشوفو فالتليفون.</string>
+    <string name="studio_chat_start_decompile">فكّك ليا هاد الـ APK</string>
+    <string name="studio_chat_start_edit">بدّل شي حاجة فالمشروع وركّبها</string>
+    <string name="studio_chat_start_images">بدّل الأيقونة والصور</string>
+    <string name="studio_chat_start_test">جرب الموديل دابا</string>
     <string name="ap_url_hint">عنوان الخدمة (Base URL)</string>
     <string name="ap_save">احفظ</string>
     <string name="ap_pick_keyed">الصق مفتاح هذا المزوّد ثم اجلب موديلاته.</string>

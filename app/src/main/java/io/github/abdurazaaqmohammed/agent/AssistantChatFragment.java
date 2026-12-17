@@ -145,6 +145,8 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
      * himself. The place he is standing is context that travels with the turn, not a new thread.
      */
     private static final String ONE_THREAD_KEY = "studio://assistant/one";
+    /** The one accent colour the chat screen uses, and nothing else does. */
+    private static final int ACCENT = 0xFF8B7CFF;
 
     /** Work that must wait for the chat container to exist (the APK menu can arrive first). */
     private final java.util.ArrayDeque<Runnable> whenReady = new java.util.ArrayDeque<>();
@@ -356,7 +358,9 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             @Override public void afterTextChanged(android.text.Editable e) { }
         });
         input.setMinHeight(dp(44));
-        input.setBackground(round(themeColor(com.google.android.material.R.attr.colorSurfaceContainerHighest, 0xFFE6E6E6), 22));
+        input.setBackground(round(0xFF14151B, 24));
+        input.setTextColor(0xFFEDEEF3);
+        input.setHintTextColor(0xFF7E8494);
         input.setPadding(dp(16), dp(10), dp(16), dp(10));
         row.addView(input, new LinearLayout.LayoutParams(0, -2, 1f));
         send = new MaterialButton(themed());
@@ -371,6 +375,9 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         send.setInsetTop(0);
         send.setInsetBottom(0);
         send.setCornerRadius(dp(22));
+        send.setBackgroundTintList(android.content.res.ColorStateList.valueOf(ACCENT));
+        send.setTextColor(0xFF0B0B0F);
+        send.setIconTint(android.content.res.ColorStateList.valueOf(0xFF0B0B0F));
         send.setIconResource(io.github.abdurazaaqmohammed.MPManager.R.drawable.ic_send);
         send.setIconGravity(MaterialButton.ICON_GRAVITY_TEXT_START);
         send.setIconPadding(dp(6));
@@ -1378,16 +1385,13 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         t.setLineSpacing(dp(2), 1.12f);
         int ph = dp(14), pv = dp(10);
         t.setPadding(ph, pv, ph, pv);
-        int bg = user ? themeColor(com.google.android.material.R.attr.colorPrimaryContainer, 0xFFD0E4FF)
-                : themeColor(com.google.android.material.R.attr.colorSurfaceContainerHigh, 0xFFEEEEEE);
-        int fg = user ? themeColor(com.google.android.material.R.attr.colorOnPrimaryContainer, 0xFF000000)
-                : themeColor(com.google.android.material.R.attr.colorOnSurface, 0xFF000000);
+        // One accent, used once: his own words are the violet, the assistant is a quiet card.
+        int bg = user ? ACCENT : 0xFF16171E;
+        int fg = user ? 0xFF0B0B0F : 0xFFEDEEF3;
         t.setTextColor(fg);
-        android.graphics.drawable.GradientDrawable shape = round(bg, 16);
+        android.graphics.drawable.GradientDrawable shape = round(bg, user ? 18 : 16);
         if (!user) {
-            // A hairline keeps the assistant bubbles readable on a dark surface.
-            int outline = themeColor(com.google.android.material.R.attr.colorOutlineVariant, 0x33808080);
-            shape.setStroke(Math.max(1, dp(1)), outline);
+            shape.setStroke(Math.max(1, dp(1)), 0xFF262833);
         }
         t.setBackground(shape);
         t.setMaxWidth((int) (getResources().getDisplayMetrics().widthPixels * 0.78f));
@@ -1676,20 +1680,29 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         box.addView(body, new LinearLayout.LayoutParams(-1, -2));
 
         String[] starters = {
-                getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_chat_start_explain),
-                getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_chat_start_find),
-                getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_chat_start_what)
+                getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_chat_start_decompile),
+                getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_chat_start_edit),
+                getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_chat_start_images),
+                getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_chat_start_test)
         };
         for (String starter : starters) {
             TextView chip = new TextView(themed());
             chip.setText(starter);
             chip.setTextSize(13f);
             chip.setPadding(dp(14), dp(10), dp(14), dp(10));
-            chip.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface, 0xFFF2F4F8));
-            chip.setBackground(round(themeColor(com.google.android.material.R.attr.colorSurfaceContainerHigh, 0x22FFFFFF), 14));
+            chip.setTextColor(0xFFEDEEF3);
+            android.graphics.drawable.GradientDrawable chipShape = round(0xFF16171E, 16);
+            chipShape.setStroke(Math.max(1, dp(1)), 0xFF262833);
+            chip.setBackground(chipShape);
+            chip.setGravity(Gravity.START);
+            chip.setPadding(dp(16), dp(14), dp(16), dp(14));
             LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-1, -2);
             chipParams.topMargin = dp(8);
             chip.setOnClickListener(v -> {
+                if (starter.equals(getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_chat_start_test))) {
+                    runSelfTest();
+                    return;
+                }
                 if (input == null) return;
                 input.setText(starter);
                 input.setSelection(input.getText().length());
