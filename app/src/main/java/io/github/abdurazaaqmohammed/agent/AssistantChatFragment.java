@@ -904,6 +904,16 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         } catch (Throwable ignored) {
             // The rules below still stand without it.
         }
+        try {
+            String screenName = getActivity() == null ? "" : getActivity().getClass().getSimpleName();
+            if (screenName.contains("SmaliMax")) {
+                String pack = LanguagePacks.smaliMaxPack(requireContext());
+                if (pack != null) {
+                    sb.append("\nSmali Max guidance. Follow it exactly:\n").append(pack).append('\n');
+                }
+            }
+        } catch (Throwable ignored) {
+        }
         sb.append("\nWhere you are right now\n");
         try {
             for (String line : locationLines()) sb.append("- ").append(line).append('\n');

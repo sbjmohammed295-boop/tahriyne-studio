@@ -31,6 +31,9 @@ public final class LanguagePacks {
     /** Always-on pack: how to answer, not how to read a language. */
     public static final String ANSWER = "answer";
 
+    /** The Smali Max skill pack: the screen and the assistant read the same rules. */
+    public static final String SMALI_MAX = "smali-max";
+
     private static final ConcurrentHashMap<String, String> CACHE = new ConcurrentHashMap<>();
 
     private LanguagePacks() {
@@ -126,6 +129,11 @@ public final class LanguagePacks {
      * part he complained about most: lectures instead of work, and an objection repeated turn
      * after turn.
      */
+    /** The pack for the Smali Max screen, so the assistant works the way the screen is built. */
+    public static String smaliMaxPack(Context context) {
+        return load(context, SMALI_MAX);
+    }
+
     public static String answerPack(Context context) {
         return load(context, ANSWER);
     }

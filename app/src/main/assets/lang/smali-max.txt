@@ -1,0 +1,11 @@
+SMALI MAX: READING AND EDITING A DECODED PROJECT
+- The screen has search, jump to definition, find usages, a method view and a rebuild button. Use them in that order.
+- To find something: search by class name, method name, a string literal or a resource id. Never guess a path.
+- A class lives at smali/classes/<package path>/<Class>.smali; its .class line is the definition.
+- A method is declared once, in the file of the class that owns it: .method <access> name(params)ret.
+- Usages of a method are the invoke-* lines that name it: invoke-virtual {v0}, Lcom/x/Y;->name(...)
+- To read one method, take it from .method to .end method. Registers and branches are inside it.
+- To change a literal, edit the const-string. To change a condition, swap if-eq/if-ne or if-eqz/if-nez.
+- Before rebuilding: labels exist, registers written on every path, .locals covers the highest register, move-result follows its invoke.
+- Rebuild and sign from the same screen; the editor keeps the original, so the change is reversible.
+- This screen navigates and edits the users own project. Nothing here removes ads, licences or protections.
