@@ -51,8 +51,11 @@ public final class ProviderCatalog {
             // BlockRun: 123 models, 9 of them free with no key. The paid ones answer 402 (x402), so the
             // free ids are the only ones offered by default. Checked 2026-12-17: the free ids below
             // answer 200 with no key, and two of them take images.
+            // nemotron-3.5-lightning refuses edits and fills in placeholder paths, so it is no longer
+            // the default. nemotron-3-super-120b was tested live on 2026-12-17 with a tools array and
+            // an edit request: it answered with a real mp_project_write_text call on the absolute path.
             new Provider("blockrun", "BlockRun (free models)", "https://blockrun.ai/api/v1", false, true,
-                    "nvidia/nemotron-3.5-lightning", "nvidia/nemotron-3.5-bolt"),
+                    "nvidia/nemotron-3-super-120b", "nvidia/nemotron-3.5-bolt"),
             new Provider("gemini", "Gemini (Google)", "https://generativelanguage.googleapis.com/v1beta/openai", true, false, ""),
             new Provider("opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", true, false, ""),
             new Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", true, false, ""),
