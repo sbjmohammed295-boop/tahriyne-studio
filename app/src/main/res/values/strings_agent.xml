@@ -393,6 +393,8 @@ Answer: %4$s</string>
     <string name="studio_steps_summary">%1$d steps · %2$d files changed</string>
     <string name="studio_steps_hint">tap to see every step</string>
     <string name="studio_steps_none">no steps yet</string>
+    <string name="studio_tools_title">Show the tools this screen has</string>
+    <string name="studio_tools_count">%1$d tools on this screen</string>
     <string name="ap_url_hint">Service address (Base URL)</string>
     <string name="ap_save">Save</string>
     <string name="ap_pick_keyed">Paste this provider key, then fetch its models.</string>

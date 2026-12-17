@@ -68,7 +68,35 @@ public final class AgentStore {
      * now means the keyless default provider, and a missing model name means that provider's own
      * default instead of an empty string in the request body.</p>
      */
+    private static final String P_MODEL_MIGRATED = "agent_model_migrated_3_3_5";
+
+    /**
+     * One-time move off the model that refused his edits.
+     *
+     * <p>The default only applies when nothing is saved, and his phone had nemotron-3.5-lightning
+     * saved from an earlier build, so every new build kept talking to the model that says it has no
+     * decompiler. A saved selection is his, so this only moves that one known id, only on the
+     * BlockRun endpoint, and only once.</p>
+     */
+    public static void migrateModelOnce(Context c) {
+        try {
+            SharedPreferences p = prefs(c);
+            if (p.getBoolean(P_MODEL_MIGRATED, false)) return;
+            String model = p.getString(P_MODEL, "");
+            String url = p.getString(P_URL, "");
+            boolean onBlockRun = url != null && url.contains("blockrun");
+            if (onBlockRun && "nvidia/nemotron-3.5-lightning".equals(model)) {
+                p.edit().putString(P_MODEL, "nvidia/nemotron-3-super-120b")
+                        .putBoolean(P_MODEL_MIGRATED, true).apply();
+            } else {
+                p.edit().putBoolean(P_MODEL_MIGRATED, true).apply();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     public static AgentClient client(Context c) {
+        migrateModelOnce(c);
         SharedPreferences p = prefs(c);
         String url = p.getString(P_URL, "");
         String key = p.getString(P_KEY, "");
@@ -176,6 +204,7 @@ public final class AgentStore {
     }
 
     public static List<Entry> load(Context c) {
+        migrateModelOnce(c);
         List<Entry> out = new ArrayList<>();
         try {
             JsonElement root = JsonParser.parseString(prefs(c).getString(P_MODELS, "[]"));

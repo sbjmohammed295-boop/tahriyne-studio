@@ -2044,8 +2044,10 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         if (!compact) m.getMenu().add(0, 11, 10, getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_menu_heavy_java));
         m.getMenu().add(0, 12, 11, getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_watch_start));
         m.getMenu().add(0, 13, 12, getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_profile_title));
+        m.getMenu().add(0, 14, 13, getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_tools_title));
         m.setOnMenuItemClickListener(i -> {
             switch (i.getItemId()) {
+                case 14: showToolList(); break;
                 case 12: askToWatchScreen(); break;
                 case 13: AssistantProfile.edit(requireContext(), null); break;
                 case 1: resetChat(); break;
@@ -2737,6 +2739,28 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         }
     }
 
+    /**
+     * The tool list this screen is really sending, read through the same call the turn uses.
+     */
+    private void showToolList() {
+        String screen = getActivity() == null ? "" : getActivity().getClass().getSimpleName();
+        String open = null;
+        try {
+            if (getActivity() instanceof AssistantContext.Source source) {
+                AssistantContext live = source.assistantContext();
+                if (live != null) open = live.file();
+            }
+        } catch (Throwable ignored) {
+        }
+        java.util.List<String> names = AssistantTools.toolNames(registry, screen, open);
+        StringBuilder sb = new StringBuilder();
+        sb.append(screen).append(open == null ? "" : " \u00b7 " + open).append('\n');
+        sb.append(getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_tools_count, names.size())).append('\n');
+        for (String name : names) sb.append(name).append('\n');
+        sb.append("mp_dex_decompile: ").append(names.contains("mp_dex_decompile") ? "yes" : "NO");
+        addBubble(sb.toString(), false);
+    }
+
     /** Ask once, then watch the screen while he talks instead of grabbing a single frame. */
     private void askToWatchScreen() {
         if (watch != null) {
@@ -3000,6 +3024,10 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         // machinery, not an answer, and it must never reach the conversation as a line of text.
         t = t.replaceAll("(?m)^.*\"(tool_calls|arguments|function|finish_reason)\"\\s*:.*$", "");
         t = t.replaceAll("(?is)<\\|\\s*(tool_call|tool_response|assistant|user)\\s*\\|>", "");
+        // Model meta text: its own safety reminders and policy lines are not an answer.
+        t = t.replaceAll("(?im)^.*\\b(as an ai|safety|policy|policies|guidelines|reminder)\\b.*$", "");
+        t = t.replaceAll("(?s)\\s*\\([^)]*[A-Za-z]{3,}[^)]*)\\)[ \\s]*$", "");
+        t = t.replaceAll("(?m)^\\s*\\[[^]]*[A-Za-z]{3,}[^]]*\\]\\s*$", "");
         return t.trim();
     }
 

@@ -106,6 +106,28 @@ final class AssistantTools {
         return end == 0 ? "screen" : out.substring(0, end);
     }
 
+    /**
+     * The tool names the app actually sends for one screen and one open file.
+     *
+     * <p>This is the same path the chat uses at runtime: the groups from {@link #groupsFor}, fed to
+     * the registry. It exists so the list can be read out of the running app and out of a test that
+     * calls this method, instead of a test that rebuilds the list its own way and proves nothing.</p>
+     */
+    static List<String> toolNames(io.github.abdurazaaqmohammed.mcp.McpToolRegistry registry,
+                                  String screen, String openFile) {
+        List<String> names = new java.util.ArrayList<>();
+        if (registry == null) return names;
+        var tools = registry.openAiTools(groupsFor(screen, openFile));
+        for (var element : tools) {
+            try {
+                names.add(element.getAsJsonObject().getAsJsonObject("function").get("name").getAsString());
+            } catch (Throwable ignored) {
+                // A malformed entry is the registry's problem, not the list's.
+            }
+        }
+        return names;
+    }
+
     /** For a log line or a test: how many groups a screen asked for. */
     static int count(Collection<String> groups) {
         return groups == null ? 0 : groups.size();
