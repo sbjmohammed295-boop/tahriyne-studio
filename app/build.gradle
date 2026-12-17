@@ -15,10 +15,10 @@ android {
     defaultConfig {
         applicationId "io.github.abdurazaaqmohammed.MPManager"
         minSdk 23
-        targetSdk 37
+        targetSdk 34
         multiDexEnabled true
-        versionCode 140
-        versionName "3.3.0"
+        versionCode 141
+        versionName "3.3.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
