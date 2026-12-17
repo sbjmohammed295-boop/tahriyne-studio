@@ -112,6 +112,14 @@ public class ScanReportActivity extends AppCompatActivity {
             boolean canExtract = false;
             try {
                 ApkScan.Report result = ApkScan.scan(apk);
+                // The manifest is binary inside the APK; the app already ships the parser for it.
+                try {
+                    com.apk.axml.APKParser parser = new com.apk.axml.APKParser();
+                    parser.parse(apk.getPath(), ScanReportActivity.this);
+                    ApkScan.readManifest(result, parser.getManifestAsString());
+                } catch (Throwable error) {
+                    result.notes.add("Manifest could not be read: " + error.getClass().getSimpleName());
+                }
                 text = String.join("\n", ApkScan.lines(result));
                 canExtract = result.reactNative || result.flutter;
             } catch (Throwable error) {
