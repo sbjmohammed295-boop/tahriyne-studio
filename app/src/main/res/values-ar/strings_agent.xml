@@ -363,6 +363,10 @@
     <string name="agent_speech_nothing">مافهمتش. عاود.</string>
     <string name="agent_speech_permission">خاص إذن الميكرو باش نسمع.</string>
     <string name="agent_speech_failed">الصوت ما خدمش (%1$s). تقدر تكتبو.</string>
+    <string name="agent_vision_model">الشاشة غادي يشوفها %1$s (بلا مفتاح).</string>
+    <string name="agent_one_thread">المساعد</string>
+    <string name="agent_look_at">كنشوف: %1$s</string>
+    <string name="agent_look_nothing">كنشوف: ماكاين شي حاجة محلولة</string>
     <string name="ap_url_hint">عنوان الخدمة (Base URL)</string>
     <string name="ap_save">احفظ</string>
     <string name="ap_pick_keyed">الصق مفتاح هذا المزوّد ثم اجلب موديلاته.</string>

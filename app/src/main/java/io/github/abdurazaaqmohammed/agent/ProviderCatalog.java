@@ -17,14 +17,22 @@ public final class ProviderCatalog {
         public final boolean needsKey;
         public final boolean free;
         public final String defaultModel;
+        /** A model on this provider that accepts images, or "" when none of its free models do. */
+        public final String visionModel;
 
         Provider(String id, String label, String baseUrl, boolean needsKey, boolean free, String defaultModel) {
+            this(id, label, baseUrl, needsKey, free, defaultModel, "");
+        }
+
+        Provider(String id, String label, String baseUrl, boolean needsKey, boolean free, String defaultModel,
+                 String visionModel) {
             this.id = id;
             this.label = label;
             this.baseUrl = baseUrl;
             this.needsKey = needsKey;
             this.free = free;
             this.defaultModel = defaultModel == null ? "" : defaultModel;
+            this.visionModel = visionModel == null ? "" : visionModel;
         }
 
         public String display() {
@@ -37,12 +45,14 @@ public final class ProviderCatalog {
             // the live endpoint on 2026-12-17 - it answers, and its own headers say 60 requests a minute
             // and 20000 a day per address.
             new Provider("flm", "FLM (stonech.at)", "https://flm.stonech.at/v1", false, true, "auto"),
-            // Pollinations answers only for its real model ids. "openai-fast" is an alias that now
-            // resolves to a model the service no longer serves, and it answers 400 for it.
+            // Pollinations answers for "openai"; the old "openai-fast" id is an alias the service
+            // sometimes refuses. Checked 2026-12-17: 200 OK, one anonymous model in /models.
             new Provider("pollinations", "Pollinations", "https://text.pollinations.ai/openai", false, true, "openai"),
-            // BlockRun answers 402 Payment Required (x402) for every chat call now, so it is not a
-            // free provider any more and must never be offered as one.
-            new Provider("blockrun", "BlockRun (paid)", "https://blockrun.ai/api/v1", true, false, ""),
+            // BlockRun: 123 models, 9 of them free with no key. The paid ones answer 402 (x402), so the
+            // free ids are the only ones offered by default. Checked 2026-12-17: the free ids below
+            // answer 200 with no key, and two of them take images.
+            new Provider("blockrun", "BlockRun (free models)", "https://blockrun.ai/api/v1", false, true,
+                    "nvidia/nemotron-3.5-lightning", "nvidia/nemotron-3.5-bolt"),
             new Provider("gemini", "Gemini (Google)", "https://generativelanguage.googleapis.com/v1beta/openai", true, false, ""),
             new Provider("opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", true, false, ""),
             new Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", true, false, ""),
@@ -54,10 +64,31 @@ public final class ProviderCatalog {
      * app is never dead on first run, and it has to be one that actually answers today.
      */
     public static Provider defaultFree() {
+        Provider pollinations = byId("pollinations");
+        if (pollinations != null) return pollinations;
         Provider flm = byId("flm");
         if (flm != null) return flm;
         List<Provider> free = freeOnes();
         return free.isEmpty() ? ALL.get(0) : free.get(0);
+    }
+
+    /**
+     * The provider and model to use when the user shows the assistant a picture of the screen: the
+     * one keyless provider whose free models accept images. Without this the screen feature only
+     * works for someone who already has a vision-capable key.
+     */
+    public static Provider visionDefault() {
+        for (Provider p : ALL) {
+            if (p.free && !p.visionModel.isEmpty()) return p;
+        }
+        return null;
+    }
+
+    /** The free model ids of the keyless vision provider, in the order it lists them. */
+    public static List<String> visionModels() {
+        return List.of("nvidia/nemotron-3.5-bolt", "nvidia/nemotron-3-super-120b",
+                "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning", "stepfun/step-5-preview",
+                "thinkingmachines/inkling-2-small");
     }
 
     private ProviderCatalog() {

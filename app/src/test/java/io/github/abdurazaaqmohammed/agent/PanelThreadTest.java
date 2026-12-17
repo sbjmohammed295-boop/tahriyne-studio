@@ -162,8 +162,10 @@ public class PanelThreadTest {
             });
             settleStore();
             key = opened[0];
-            assertTrue("the panel's conversation is keyed to the screen, not to a file: " + key,
-                    key.startsWith("studio://assistant/screen/"));
+            // One conversation everywhere: the key no longer depends on the screen or the file,
+            // because opening the assistant from another place has to continue the same chat.
+            assertEquals("the panel uses the single assistant thread: " + key,
+                    "studio://assistant/one", key);
         }
 
         // It is on disk, under that key.
@@ -255,7 +257,8 @@ public class PanelThreadTest {
                 var chat = a.getSupportFragmentManager().findFragmentById(R.id.studio_assistant_full_host);
                 assertNotNull(chat);
                 try {
-                    assertEquals("studio://assistant/full", targetKey(chat));
+                    assertEquals("the full-screen chat is the same conversation",
+                            "studio://assistant/one", targetKey(chat));
                 } catch (ReflectiveOperationException e) {
                     throw new AssertionError(e);
                 }

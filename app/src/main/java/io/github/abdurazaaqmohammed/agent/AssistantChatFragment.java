@@ -103,6 +103,8 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     private JsonArray turnTools;
     /** One line under the send button: which model answered, and a free model's hourly limit. */
     private TextView modelStatus;
+    /** What this conversation is looking at: the project, the file, or the screen he is on. */
+    private TextView lookLine;
     /** The turn in flight, and whether the user stopped it. */
     private volatile AgentClient runningClient;
     private volatile boolean cancelled;
@@ -137,6 +139,12 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
 
     /** The full-screen chat owns one durable thread, so a turn is never lost. */
     private static final String FULL_THREAD_KEY = "studio://assistant/full";
+    /**
+     * One conversation, wherever he opens the assistant from. Opening it from the files screen, the
+     * project browser or the decompiler used to start a different chat each time, so he had to repeat
+     * himself. The place he is standing is context that travels with the turn, not a new thread.
+     */
+    private static final String ONE_THREAD_KEY = "studio://assistant/one";
 
     /** Work that must wait for the chat container to exist (the APK menu can arrive first). */
     private final java.util.ArrayDeque<Runnable> whenReady = new java.util.ArrayDeque<>();
@@ -371,6 +379,11 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         slp.setMarginStart(dp(8));
         row.addView(send, slp);
         composer.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        lookLine = new TextView(themed());
+        lookLine.setTextSize(11f);
+        lookLine.setPadding(dp(8), dp(6), dp(8), 0);
+        lookLine.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF9AA3AF));
+        composer.addView(lookLine, new LinearLayout.LayoutParams(-1, -2));
         modelStatus = new TextView(themed());
         modelStatus.setTextSize(11f);
         modelStatus.setVisibility(View.GONE);
@@ -538,9 +551,20 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
      * same conversation instead of an empty one.
      */
     private AssistantThreadStore.Target panelTarget(android.content.Intent intent) {
+        if (!perFileThreadChosen(intent)) return oneTarget();
         String screen = requireActivity().getClass().getSimpleName();
         String label = screenLabel(intent);
         return new AssistantThreadStore.Target(AssistantTools.panelKey(screen, screenScope()), label);
+    }
+
+    /** One conversation everywhere. A per-file thread is still possible, but only when asked for. */
+    private AssistantThreadStore.Target oneTarget() {
+        return new AssistantThreadStore.Target(ONE_THREAD_KEY,
+                getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_one_thread));
+    }
+
+    private static boolean perFileThreadChosen(android.content.Intent intent) {
+        return intent != null && intent.getBooleanExtra("studio_context_per_file", false);
     }
 
     /** What the panel calls this place, for the prompt and the context card. */
@@ -595,16 +619,16 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
 
     /** The full-screen chat keeps one thread per file it was opened on. */
     private AssistantThreadStore.Target fileTarget(android.content.Intent intent) {
+        if (!perFileThreadChosen(intent)) return oneTarget();
         String key = intent == null ? null : intent.getStringExtra("studio_context_identity");
         if (key != null && !key.isBlank() && key.length() <= 4096) {
             return new AssistantThreadStore.Target(key, intent.getStringExtra("studio_context_file"));
         }
-        return threadTarget != null ? threadTarget : fullTarget();
+        return threadTarget != null ? threadTarget : oneTarget();
     }
 
     private AssistantThreadStore.Target fullTarget() {
-        return new AssistantThreadStore.Target(FULL_THREAD_KEY,
-                getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_title));
+        return oneTarget();
     }
 
     private void setThreadLoading(boolean loading) {
@@ -1908,8 +1932,36 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     }
 
     private void refreshModelChip() {
+        refreshLookLine();
         String m = selectedModel();
         modelChip.setText(m.isEmpty() ? getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_model_tap) : m + "  \u25BE");
+    }
+
+    /** Says out loud what the turn will carry, so an answer about the wrong project is visible. */
+    private void refreshLookLine() {
+        if (lookLine == null) return;
+        try {
+            String project = AssistantProject.dir(requireContext());
+            String open = null;
+            if (getActivity() instanceof AssistantContext.Source source) {
+                AssistantContext now = source.assistantContext();
+                if (now != null) open = now.file();
+            }
+            StringBuilder text = new StringBuilder();
+            if (open != null && !open.isBlank()) {
+                text.append(new File(open).getName());
+            }
+            if (project != null && !project.isBlank()) {
+                if (text.length() > 0) text.append("  \u00b7  ");
+                text.append(new File(project).getName());
+            }
+            if (text.length() == 0) {
+                lookLine.setText(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_look_nothing));
+            } else {
+                lookLine.setText(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_look_at, text.toString()));
+            }
+        } catch (Throwable ignored) {
+        }
     }
 
     @Override
@@ -2719,6 +2771,34 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     }
 
     /**
+     * The client for a turn that carries an image. A keyless vision model reads the screen, because
+     * asking someone with no key to go and get one is how the screen feature stays theoretical.
+     */
+    private AgentClient visionClientForTurn() {
+        ProviderCatalog.Provider vision = ProviderCatalog.visionDefault();
+        if (vision == null) return clientForTurn();
+        String model = vision.visionModel;
+        AgentStore.Provider saved = AgentStore.provider(requireContext(), vision.id);
+        if (saved != null && !saved.model.isEmpty() && ProviderCatalog.visionModels().contains(saved.model)) {
+            model = saved.model;
+        }
+        setModelStatus(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_vision_model, model));
+        return new AgentClient(vision.baseUrl, "", model);
+    }
+
+    /** True when this turn carries something a model has to see rather than read. */
+    private static boolean carriesImage(java.util.List<File> files) {
+        if (files == null) return false;
+        for (File f : files) {
+            String n = f.getName().toLowerCase(java.util.Locale.ROOT);
+            if (n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".webp")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Re-send the last turn after a failure, from the history that is already stored, so
      * recovering from a bad key or a spent limit is one tap instead of a retyped message.
      */
@@ -2792,7 +2872,8 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         showWorking(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_working));
         send.setEnabled(false);
         refreshModelChip();
-        AgentClient client = clientForTurn();
+        // A picture of the screen goes to a model that can see it, even with no key configured.
+        AgentClient client = carriesImage(files) ? visionClientForTurn() : clientForTurn();
         final String userText = text;
         cancelled = false;
         runningClient = client;

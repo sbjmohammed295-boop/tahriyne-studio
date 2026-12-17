@@ -75,7 +75,7 @@ public class ChatPersistenceTest {
         AssistantThreadStore store = new AssistantThreadStore(context);
         AssistantThreadStore.ThreadData data = null;
         for (int attempt = 0; attempt < 20 && (data == null || data.messages().size() < 2); attempt++) {
-            data = store.read(new AssistantThreadStore.Target(FULL_THREAD_KEY, "assistant"));
+            data = store.read(new AssistantThreadStore.Target("studio://assistant/one", "assistant"));
             if (data == null || data.messages().size() < 2) Thread.sleep(150);
         }
         assertNotNull("the thread was written", data);
@@ -94,7 +94,8 @@ public class ChatPersistenceTest {
                     target.setAccessible(true);
                     Object value = target.get(fragment);
                     assertNotNull("the screen has a thread target", value);
-                    assertEquals(FULL_THREAD_KEY,
+                    // The default is now the single assistant thread, wherever it was opened from.
+                    assertEquals("studio://assistant/one",
                             value.getClass().getMethod("key").invoke(value));
                     assertTrue("the store still holds the turn", storedCount == 2);
                 } catch (Exception e) {
