@@ -753,5 +753,6 @@
                    android:name="android.accessibilityservice"
                    android:resource="@xml/accessibility_service" />
            </service>
-       </application>
+           <activity android:name=".agent.ImageReskinActivity" android:exported="false" android:label="@string/reskin_title" />
+    </application>
 </manifest>

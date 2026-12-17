@@ -148,6 +148,17 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
         rebuildButton.setOnClickListener(v -> rebuild());
         root.addView(rebuildButton);
 
+        MaterialButton reskin = new MaterialButton(this);
+        reskin.setText(R.string.reskin_open);
+        reskin.setOnClickListener(v -> {
+            if (decodedProject == null) {
+                status.setText(R.string.decompile_need_project);
+                return;
+            }
+            startActivity(new android.content.Intent(this, ImageReskinActivity.class));
+        });
+        root.addView(reskin);
+
         openButton = new MaterialButton(this);
         openButton.setText(R.string.decompile_open_project);
         openButton.setVisibility(View.GONE);
