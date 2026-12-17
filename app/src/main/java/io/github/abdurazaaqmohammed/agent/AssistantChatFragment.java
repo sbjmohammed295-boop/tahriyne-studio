@@ -114,6 +114,9 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     private com.google.android.material.chip.Chip speakChip;
     /** Screen capture consent is per session; the answer is used once and never stored. */
     private boolean screenShotPending;
+    /** Live speech input when the device offers it; recording is the fallback. */
+    private android.speech.SpeechRecognizer recognizer;
+    private boolean listening;
     private android.widget.HorizontalScrollView actionScroll;
     private boolean compact;
     private Context panelTheme;
@@ -408,6 +411,14 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        listening = false;
+        if (recognizer != null) {
+            try {
+                recognizer.destroy();
+            } catch (Throwable ignored) {
+            }
+            recognizer = null;
+        }
         if (tts != null) {
             try {
                 tts.stop();
@@ -2362,6 +2373,110 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         input.setSelection(input.getText().length());
     }
 
+    private boolean liveSpeechAvailable() {
+        try {
+            return android.speech.SpeechRecognizer.isRecognitionAvailable(requireContext());
+        } catch (Throwable error) {
+            return false;
+        }
+    }
+
+    private void startListening() {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(requireContext(),
+                android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            micPermission.launch(android.Manifest.permission.RECORD_AUDIO);
+            return;
+        }
+        try {
+            if (recognizer == null) {
+                recognizer = android.speech.SpeechRecognizer.createSpeechRecognizer(requireContext());
+                recognizer.setRecognitionListener(new android.speech.RecognitionListener() {
+                    @Override public void onReadyForSpeech(Bundle params) { }
+                    @Override public void onBeginningOfSpeech() { }
+                    @Override public void onRmsChanged(float rmsdB) { }
+                    @Override public void onBufferReceived(byte[] buffer) { }
+                    @Override public void onEndOfSpeech() { }
+                    @Override public void onError(int error) {
+                        listening = false;
+                        if (voiceChip != null) {
+                            voiceChip.setText(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_voice));
+                        }
+                        if (error == android.speech.SpeechRecognizer.ERROR_NO_MATCH
+                                || error == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                            addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_speech_nothing), false);
+                        } else if (error == android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                            addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_speech_permission), false);
+                        } else {
+                            addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_speech_failed, String.valueOf(error)), false);
+                        }
+                    }
+                    @Override public void onResults(Bundle results) {
+                        listening = false;
+                        if (voiceChip != null) {
+                            voiceChip.setText(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_voice));
+                        }
+                        String heard = firstSpeech(results);
+                        if (heard.isEmpty()) {
+                            addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_speech_nothing), false);
+                            return;
+                        }
+                        input.setText(heard);
+                        input.setSelection(input.getText().length());
+                        // Saying it and sending it are one action for him, not two.
+                        onSend();
+                    }
+                    @Override public void onPartialResults(Bundle partial) {
+                        String heard = firstSpeech(partial);
+                        if (!heard.isEmpty()) {
+                            input.setText(heard);
+                            input.setSelection(input.getText().length());
+                        }
+                    }
+                    @Override public void onEvent(int eventType, Bundle params) { }
+                });
+            }
+            android.content.Intent intent = new android.content.Intent(
+                    android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ar-MA");
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            intent.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            recognizer.startListening(intent);
+            listening = true;
+            if (voiceChip != null) {
+                voiceChip.setText(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_voice_listening));
+            }
+        } catch (Throwable error) {
+            listening = false;
+            if (voiceChip != null) {
+                voiceChip.setText(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_voice));
+            }
+            addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_speech_failed,
+                    error.getClass().getSimpleName()), false);
+        }
+    }
+
+    private void stopListening() {
+        listening = false;
+        try {
+            if (recognizer != null) recognizer.stopListening();
+        } catch (Throwable ignored) {
+        }
+        if (voiceChip != null) {
+            voiceChip.setText(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_voice));
+        }
+    }
+
+    private static String firstSpeech(Bundle results) {
+        if (results == null) return "";
+        java.util.ArrayList<String> list = results.getStringArrayList(
+                android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+        if (list == null || list.isEmpty()) return "";
+        String first = list.get(0);
+        return first == null ? "" : first.trim();
+    }
+
     /** One frame of the screen, attached as an image and asked about, in one tap. */
     private void askToSeeScreen() {
         android.content.Intent consent = AssistantScreenCapture.consentIntent(requireContext());
@@ -2493,7 +2608,19 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         }
     }
 
+    /**
+     * Talking to it. Live speech when the device has a recogniser - the words appear in the box as he
+     * speaks and are sent on the final result - and the old recording path only when it does not.
+     */
     private void toggleVoice() {
+        if (listening) {
+            stopListening();
+            return;
+        }
+        if (recorder == null && liveSpeechAvailable()) {
+            startListening();
+            return;
+        }
         if (recorder != null) {
             try { recorder.stop(); } catch (Exception ignored) { }
             recorder.release();

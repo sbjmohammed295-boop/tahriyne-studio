@@ -354,6 +354,10 @@ Answer: %4$s</string>
     <string name="agent_speak_on">Voice out: on</string>
     <string name="agent_speak_off">Voice out: off</string>
     <string name="agent_tts_unavailable">No speech engine on this device. Install one in Android settings, then try again.</string>
+    <string name="agent_voice_listening">Listening...</string>
+    <string name="agent_speech_nothing">I did not catch that. Try again.</string>
+    <string name="agent_speech_permission">Microphone permission is needed for speech.</string>
+    <string name="agent_speech_failed">Speech input failed (%1$s). You can type it instead.</string>
     <string name="ap_url_hint">Service address (Base URL)</string>
     <string name="ap_save">Save</string>
     <string name="ap_pick_keyed">Paste this provider key, then fetch its models.</string>

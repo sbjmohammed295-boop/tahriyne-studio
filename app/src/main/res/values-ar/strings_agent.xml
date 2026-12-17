@@ -359,6 +359,10 @@
     <string name="agent_speak_on">الصوت: شاعل</string>
     <string name="agent_speak_off">الصوت: مطفي</string>
     <string name="agent_tts_unavailable">ماكاين حتى محرك كلام فهاد الجهاز. نصب واحد من إعدادات أندرويد وعاود.</string>
+    <string name="agent_voice_listening">كنسمع...</string>
+    <string name="agent_speech_nothing">مافهمتش. عاود.</string>
+    <string name="agent_speech_permission">خاص إذن الميكرو باش نسمع.</string>
+    <string name="agent_speech_failed">الصوت ما خدمش (%1$s). تقدر تكتبو.</string>
     <string name="ap_url_hint">عنوان الخدمة (Base URL)</string>
     <string name="ap_save">احفظ</string>
     <string name="ap_pick_keyed">الصق مفتاح هذا المزوّد ثم اجلب موديلاته.</string>
