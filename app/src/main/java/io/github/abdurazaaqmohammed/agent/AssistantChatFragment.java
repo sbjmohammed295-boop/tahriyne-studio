@@ -122,6 +122,11 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     private ScreenWatch watch;
     private TextView watchChip;
     private boolean watchConsentPending;
+    /** The bubble the answer is being written into while it streams, and its timing. */
+    private TextView streamBubble;
+    private long streamStartedAt;
+    private long firstTokenAt;
+    private int streamChars;
     /** The output panel for this turn: every tool step, collapsed to one line. */
     private LinearLayout turnBody;
     private TextView turnHeader;
@@ -991,9 +996,43 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
      * then does the tools row appear. A rejected key or a spent free tier says so in its own
      * words and does not touch the tools at all, because the request never got that far.</p>
      */
+    /**
+     * One request, streamed. The answer is written into a bubble as the pieces arrive, so the first
+     * words show up in a second instead of at the end, and the time to the first piece is kept for
+     * the model line. If the provider ignores stream:true, the client falls back to a plain call and
+     * the whole answer arrives at once, which still works.
+     */
+    private JsonObject streamed(AgentClient client, JsonArray request, JsonArray tools) throws Exception {
+        streamBubble = null;
+        streamStartedAt = System.currentTimeMillis();
+        firstTokenAt = 0L;
+        streamChars = 0;
+        return client.chatStream(request, tools, 180000, piece -> {
+            if (piece == null || piece.isEmpty()) return;
+            if (firstTokenAt == 0L) firstTokenAt = System.currentTimeMillis();
+            streamChars += piece.length();
+            ui.post(() -> {
+                if (!isAdded() || getView() == null) return;
+                if (streamBubble == null) {
+                    hideWorking();
+                    streamBubble = addBubble("", false);
+                }
+                if (streamBubble != null) streamBubble.setText(streamBubble.getText() + piece);
+                if (scroll != null) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+            });
+        });
+    }
+
+    /** How long the first piece took, in words a person reads, or empty when nothing streamed. */
+    private String firstTokenLine() {
+        if (firstTokenAt == 0L || streamStartedAt == 0L) return "";
+        long ms = firstTokenAt - streamStartedAt;
+        return getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_first_token, ms);
+    }
+
     private Reply send(AgentClient client, JsonArray request, JsonArray tools) throws Exception {
         try {
-            JsonObject message = client.chat(request, tools);
+            JsonObject message = streamed(client, request, tools);
             rememberModelUsed(client);
             return new Reply(message, tools);
         } catch (Exception error) {
@@ -3353,12 +3392,19 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         String text = clean(content.getAsString());
         if (text.isEmpty()) return;
         hideWorking();
+        final String timing = firstTokenLine();
         ui.post(() -> {
             if (getView() == null || !isAdded()) return;
             var suggestion = reviewIdentity == null ? null : AssistantMaintenance.parse(text);
             if (suggestion != null) offerMaintenanceSearch(reviewIdentity, suggestion);
             else {
+                if (streamBubble != null) {
+                    // The bubble already holds the answer as it arrived; do not print it twice.
+                    streamBubble.setText(text);
+                    streamBubble = null;
+                }
                 recordTurn("assistant", text, null);
+                if (!timing.isEmpty()) addTool(timing);
                 speak(text);
             }
         });

@@ -438,6 +438,7 @@
     <string name="scan_need_path">عطيني مسار APK الأول.</string>
     <string name="scan_nothing_to_extract">ما كاين ما نستخرج: لا باندل React Native لا libapp.so ديال Flutter.</string>
     <string name="scan_extracted">تستخرج لـ %1$s (%2$d بايت)</string>
+    <string name="agent_first_token">أول كلمة ف %1 مللي ثانية</string>
     <string name="ap_url_hint">عنوان الخدمة (Base URL)</string>
     <string name="ap_save">احفظ</string>
     <string name="ap_pick_keyed">الصق مفتاح هذا المزوّد ثم اجلب موديلاته.</string>

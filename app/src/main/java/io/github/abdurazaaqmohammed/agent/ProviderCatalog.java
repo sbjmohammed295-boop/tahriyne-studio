@@ -41,13 +41,18 @@ public final class ProviderCatalog {
     }
 
     private static final List<Provider> ALL = List.of(
-            // The keyless default first: this is what answers with nothing configured. Checked against
-            // the live endpoint on 2026-12-17 - it answers, and its own headers say 60 requests a minute
-            // and 20000 a day per address.
+            // Every keyless provider below was called for real on 2026-12-17 from this machine with a
+            // plain POST and answered 200 with a completion. A provider that stops answering is meant
+            // to be dropped, not left as a button that fails.
+            //
+            // FLM: model is ignored, "auto" is right; the reply carries rate_limit with per-IP
+            // minute, day and token allowance, which is what the app shows as remaining allowance.
             new Provider("flm", "FLM (stonech.at)", "https://flm.stonech.at/v1", false, true, "auto"),
-            // Pollinations answers for "openai"; the old "openai-fast" id is an alias the service
-            // sometimes refuses. Checked 2026-12-17: 200 OK, one anonymous model in /models.
-            new Provider("pollinations", "Pollinations", "https://text.pollinations.ai/openai", false, true, "openai"),
+            // apiaifree: no key, answers as "free-ai".
+            new Provider("apiaifree", "API AI Free", "https://api.apiaifree.com/v1", false, true, "free-ai"),
+            // Pollinations: only the anonymous tier is wired. /models lists openai-fast with
+            // tier anonymous and tools true; the base URL already ends in /openai.
+            new Provider("pollinations", "Pollinations", "https://text.pollinations.ai/openai", false, true, "openai-fast"),
             // BlockRun: 123 models, 9 of them free with no key. The paid ones answer 402 (x402), so the
             // free ids are the only ones offered by default. Checked 2026-12-17: the free ids below
             // answer 200 with no key, and two of them take images.
@@ -56,6 +61,7 @@ public final class ProviderCatalog {
             // an edit request: it answered with a real mp_project_write_text call on the absolute path.
             new Provider("blockrun", "BlockRun (free models)", "https://blockrun.ai/api/v1", false, true,
                     "nvidia/nemotron-3-super-120b", "nvidia/nemotron-3.5-bolt"),
+            new Provider("deepseek", "DeepSeek", "https://api.deepseek.com/v1", true, false, "deepseek-chat"),
             new Provider("gemini", "Gemini (Google)", "https://generativelanguage.googleapis.com/v1beta/openai", true, false, ""),
             new Provider("opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", true, false, ""),
             new Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", true, false, ""),

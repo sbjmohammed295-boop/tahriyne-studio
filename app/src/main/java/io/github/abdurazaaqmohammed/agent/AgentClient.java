@@ -318,6 +318,64 @@ public final class AgentClient {
         return msg.getAsJsonObject();
     }
 
+    /**
+     * The same request, streamed: every text piece goes to the listener as it arrives, and the
+     * returned message is the assembled one, so the tool loop does not care which mode ran.
+     */
+    public JsonObject chatStream(JsonArray messages, JsonArray tools, int readTimeoutMs, SseStream.Listener listener) throws Exception {
+        JsonObject body = new JsonObject();
+        body.addProperty("model", model == null ? "" : model);
+        body.add("messages", messages);
+        if (tools != null && tools.size() > 0) {
+            body.add("tools", tools);
+            body.addProperty("tool_choice", "auto");
+        }
+        body.addProperty("stream", true);
+
+        HttpURLConnection c = (HttpURLConnection) new URL(baseUrl + "/chat/completions").openConnection();
+        c.setConnectTimeout(30000);
+        c.setReadTimeout(readTimeoutMs);
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("Accept", "text/event-stream");
+        if (!apiKey.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + apiKey);
+        try (OutputStream os = c.getOutputStream()) {
+            os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        active = c;
+        SseStream stream = new SseStream(listener);
+        try {
+            int code = c.getResponseCode();
+            if (code >= 400) {
+                InputStream err = c.getErrorStream();
+                String text = err == null ? "" : read(err);
+                throw new HttpError(baseUrl + "/chat/completions", code, text,
+                        c.getHeaderField("Retry-After"), c.getHeaderField("X-RateLimit-Limit"),
+                        c.getHeaderField("X-RateLimit-Remaining"), c.getHeaderField("X-RateLimit-Reset"));
+            }
+            try (java.io.BufferedReader reader = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(c.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    stream.feed(line);
+                    if (stream.done()) break;
+                }
+            }
+        } finally {
+            active = null;
+        }
+        if (!stream.model().isEmpty()) lastModelUsed = stream.model();
+        else lastModelUsed = model == null ? "" : model;
+        JsonObject message = stream.message();
+        // A provider that ignored stream:true answers with one whole JSON object; the stream
+        // reader sees no choices and the message would come back empty, so fall back to a plain call.
+        if (message.get("content").getAsString().isEmpty() && !message.has("tool_calls")) {
+            return chat(messages, tools, readTimeoutMs);
+        }
+        return message;
+    }
+
     private static String read(InputStream in) throws Exception {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] buf = new byte[8192];
