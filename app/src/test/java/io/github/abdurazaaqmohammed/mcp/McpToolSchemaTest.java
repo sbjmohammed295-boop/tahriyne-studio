@@ -32,6 +32,23 @@ public class McpToolSchemaTest {
                 new McpPathPolicy(McpPrefs.getHome(context), McpPrefs.getRulesJson(context))));
     }
 
+    /**
+     * The decode tool used to be scoped to the assistant and project screens, so on any other
+     * screen the model answered that no decompiler exists. Every context carries it now, and so
+     * does the rebuild that follows it.
+     */
+    @Test
+    public void everyContextCarriesTheDecodeTool() {
+        JsonArray tools = registry().openAiTools(java.util.List.of(McpToolRegistry.GROUP_FILE));
+        java.util.Set<String> names = new java.util.HashSet<>();
+        for (JsonElement element : tools) {
+            names.add(element.getAsJsonObject().getAsJsonObject("function").get("name").getAsString());
+        }
+        assertTrue("mp_dex_decompile in a plain file context", names.contains("mp_dex_decompile"));
+        assertTrue("mp_apk_decompile_project in a plain file context", names.contains("mp_apk_decompile_project"));
+        assertTrue("mp_project_rebuild in a plain file context", names.contains("mp_project_rebuild"));
+    }
+
     @Test
     public void everyToolSerializesToTheStrictShape() {
         JsonArray tools = registry().openAiTools();

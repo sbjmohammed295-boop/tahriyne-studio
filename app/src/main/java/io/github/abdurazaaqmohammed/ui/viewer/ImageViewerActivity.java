@@ -51,6 +51,7 @@ import io.github.abdurazaaqmohammed.privilege.api.PrivilegeManager;
 import io.github.abdurazaaqmohammed.util.io.ProgressManager;
 import io.github.codehasan.colorpicker.extensions.Extensions;
 import io.github.abdurazaaqmohammed.util.misc.AppExecutors;
+import io.github.abdurazaaqmohammed.util.misc.AppAuthority;
 
 public class ImageViewerActivity extends BaseActivity {
 
@@ -388,7 +389,7 @@ public class ImageViewerActivity extends BaseActivity {
 
     private Uri getFileUri(String path) {
         return FileProvider.getUriForFile(this,
-                "io.github.abdurazaaqmohammed.MPManager.provider", new File(path));
+                AppAuthority.provider(this), new File(path));
     }
 
     private void shareImage(int pos) {

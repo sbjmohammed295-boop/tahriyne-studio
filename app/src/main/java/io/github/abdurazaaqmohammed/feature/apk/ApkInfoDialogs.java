@@ -139,6 +139,7 @@ import io.github.abdurazaaqmohammed.util.io.ProgressManager;
 import io.github.abdurazaaqmohammed.ui.main.FileIconLoader;
 import mt.modder.hub.apkCloner.util.ApkCloner;
 import io.github.abdurazaaqmohammed.util.misc.AppExecutors;
+import io.github.abdurazaaqmohammed.util.misc.AppAuthority;
 
 /**
  * APK info + decompile option dialogs extracted from ApkToolsHandler.
@@ -1694,7 +1695,7 @@ public class ApkInfoDialogs {
                 AppExecutors.runOnUiIfAlive(context, () -> {
                     if (!ad.isShowing()) return;
                     ad.dismiss();
-                    Uri uri = FileProvider.getUriForFile(context, "io.github.abdurazaaqmohammed.MPManager.provider", file);
+                    Uri uri = FileProvider.getUriForFile(context, AppAuthority.provider(context), file);
                     context.startActivity(Intent.createChooser(new Intent(Intent.ACTION_VIEW)
                             .setDataAndType(uri, context.getContentResolver().getType(uri))
                             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Open " + fileName));

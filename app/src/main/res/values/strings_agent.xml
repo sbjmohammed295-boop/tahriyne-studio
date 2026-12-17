@@ -384,6 +384,12 @@ Answer: %4$s</string>
     <string name="studio_chat_start_edit">Change something in the project and rebuild it</string>
     <string name="studio_chat_start_images">Replace the icon and the images</string>
     <string name="studio_chat_start_test">Test the model now</string>
+    <string name="studio_watch_start">Watch the screen for a moment</string>
+    <string name="studio_watch_on">recording</string>
+    <string name="studio_watch_ready">Watching the screen: %1$d frames. The newest one goes with your next message.</string>
+    <string name="agent_profile_title">About me</string>
+    <string name="agent_profile_hint">What the assistant should always know about you</string>
+    <string name="agent_profile_saved">Saved. Every reply from now on knows this.</string>
     <string name="ap_url_hint">Service address (Base URL)</string>
     <string name="ap_save">Save</string>
     <string name="ap_pick_keyed">Paste this provider key, then fetch its models.</string>

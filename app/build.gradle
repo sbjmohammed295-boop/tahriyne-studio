@@ -17,8 +17,8 @@ android {
         minSdk 23
         targetSdk 34
         multiDexEnabled true
-        versionCode 141
-        versionName "3.3.1"
+        versionCode 142
+        versionName "3.3.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -58,6 +58,11 @@ android {
             // an installed release or its data just to run the test suite.
             if (project.hasProperty('editorRegressionBuild')) {
                 applicationIdSuffix '.editorregression'
+            }
+            // Diagnostic copy installed next to the real app, to tell a broken APK
+            // apart from a conflict with what is already on the phone.
+            if (project.hasProperty('studioDiagnosticId')) {
+                applicationIdSuffix '.test'
             }
         }
         release {

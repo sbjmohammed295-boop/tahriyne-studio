@@ -19,6 +19,8 @@ public final class AgentStore {
     public static final String P_URL = "agent_base_url";
     public static final String P_KEY = "agent_api_key";
     public static final String P_MODEL = "agent_model";
+    /** His own words about himself, sent with every turn and editable from the assistant. */
+    public static final String P_PROFILE = "agent_profile";
     private static final String P_MODELS = "agent_models";
 
     public static final int ST_UNKNOWN = 0, ST_OK = 1, ST_FAIL = 2;
@@ -31,6 +33,27 @@ public final class AgentStore {
     }
 
     private AgentStore() {
+    }
+
+    /** The starting content for the about-me section; he can edit or replace any line of it. */
+    public static final String DEFAULT_PROFILE =
+            "- Name: Mohammed (محمد).\n"
+            + "- Age: 31.\n"
+            + "- From eastern Morocco, lives in Morocco.\n"
+            + "- Loves programming; builds Android apps.\n"
+            + "- Has channels on YouTube, Telegram, Facebook and WhatsApp.\n"
+            + "- Loves travel.\n"
+            + "- Company: Tahriyne Studio.\n"
+            + "- Writes in Arabic and Darija; answer in the language he writes in.";
+
+    /** His about-me text, or the starting content when he has never edited it. */
+    public static String profile(Context c) {
+        String saved = prefs(c).getString(P_PROFILE, "");
+        return saved == null || saved.trim().isEmpty() ? DEFAULT_PROFILE : saved;
+    }
+
+    public static void setProfile(Context c, String text) {
+        prefs(c).edit().putString(P_PROFILE, text == null ? "" : text.trim()).apply();
     }
 
     public static SharedPreferences prefs(Context c) {

@@ -36,6 +36,7 @@ import io.github.abdurazaaqmohammed.MPManager.R;
 import io.github.abdurazaaqmohammed.ui.viewer.ApkDrawableRenderer;
 import io.github.abdurazaaqmohammed.ui.viewer.ZoomableImageView;
 import io.github.abdurazaaqmohammed.util.misc.AppExecutors;
+import io.github.abdurazaaqmohammed.util.misc.AppAuthority;
 
 /**
  * Full size preview for drawable XMLs under the res/drawable*, res/mipmap*
@@ -49,7 +50,6 @@ import io.github.abdurazaaqmohammed.util.misc.AppExecutors;
 public final class DrawablePreviewDialog {
 
     private static final int RENDER_PX = 768;
-    private static final String AUTHORITY = "io.github.abdurazaaqmohammed.MPManager.provider";
 
     private DrawablePreviewDialog() {
     }
@@ -386,7 +386,7 @@ public final class DrawablePreviewDialog {
                             throw new IllegalStateException("compress");
                         }
                     }
-                    Uri uri = FileProvider.getUriForFile(activity, AUTHORITY, png);
+                    Uri uri = FileProvider.getUriForFile(activity, AppAuthority.provider(activity), png);
                     Intent send = new Intent(Intent.ACTION_SEND);
                     send.setType("image/png");
                     send.putExtra(Intent.EXTRA_STREAM, uri);

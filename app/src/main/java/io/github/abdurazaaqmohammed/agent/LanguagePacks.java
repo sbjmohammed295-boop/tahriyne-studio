@@ -27,6 +27,9 @@ public final class LanguagePacks {
     public static final String XML = "xml";
     public static final String ANDROID_BUILD = "android-build";
 
+    /** Always-on pack: how to answer, not how to read a language. */
+    public static final String ANSWER = "answer";
+
     private static final ConcurrentHashMap<String, String> CACHE = new ConcurrentHashMap<>();
 
     private LanguagePacks() {
@@ -112,6 +115,15 @@ public final class LanguagePacks {
         if (smali == null) return build;
         if (build == null) return smali;
         return smali + "\n\n" + build;
+    }
+
+    /**
+     * The tone pack. Loaded on every turn, whatever is open, because the way it answers is the
+     * part he complained about most: lectures instead of work, and an objection repeated turn
+     * after turn.
+     */
+    public static String answerPack(Context context) {
+        return load(context, ANSWER);
     }
 
     /** The build pack on its own, for a project made of Gradle files rather than a decoded APK. */

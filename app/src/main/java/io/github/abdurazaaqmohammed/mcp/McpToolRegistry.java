@@ -72,7 +72,11 @@ public class McpToolRegistry {
     private static final java.util.List<String> CORE = java.util.List.of(
             "mp_file_list_roots", "mp_file_list", "mp_file_read_text", "mp_file_search", "mp_open_file_read",
             "mp_project_info", "mp_project_search", "mp_project_write_text", "mp_project_rebuild",
-            "mp_project_scaffold", "mp_plan");
+            "mp_project_scaffold", "mp_plan",
+            // Decoding is the first step of every job he asks for, and it used to be missing from
+            // any screen that was not the assistant or a project screen: the model then answered
+            // that no decompiler exists. Every context carries it now.
+            "mp_dex_decompile", "mp_apk_decompile_project");
 
     public static String groupOf(String name) {
         if (name == null) return GROUP_FILE;
@@ -644,9 +648,9 @@ public class McpToolRegistry {
                 "Stop the build that is running now.",
                 schemaProps(new String[0]));
         put("mp_plan",
-                "Record the plan for a change before making it. One step per line, in order, each naming the file and what"
-                        + " will change; put anything you are unsure about in unsure. Every write tool refuses until a plan"
-                        + " is recorded, and the plan is what you follow.",
+                "Optional note for a long change: one step per line, in order, each naming the file and what will change;"
+                        + " put anything you are unsure about in unsure. It is recorded in the activity log and never blocks"
+                        + " a write, so a change does not wait for it.",
                 schemaProps(new String[]{"plan"},
                         "plan", "string", "Ordered steps, one per line: file - what changes",
                         "files", "string", "Comma-separated files the plan touches",

@@ -118,6 +118,7 @@ import io.github.abdurazaaqmohammed.utils.LegacyUtils;
 import io.github.abdurazaaqmohammed.util.text.PackageGuards;
 import io.github.abdurazaaqmohammed.util.text.ShellQuote;
 import io.github.abdurazaaqmohammed.util.misc.AppExecutors;
+import io.github.abdurazaaqmohammed.util.misc.AppAuthority;
 
 public class APKExtractorActivity extends BaseActivity {
     private final AppRecyclerViewAdapter[] appAdapter = new AppRecyclerViewAdapter[2];
@@ -1599,7 +1600,7 @@ public class APKExtractorActivity extends BaseActivity {
         ArrayList<File> mergedFiles = new ArrayList<>();
 
         AppExecutors.io().execute(() -> {
-            String authority = "io.github.abdurazaaqmohammed.MPManager.provider";
+            String authority = AppAuthority.provider(this);
             for(int i : itemsToProcess) try {
                 AppInfo ai = getCurrentAdapter().filteredAppInfoList.get(i);
                 boolean split = ai.isSplit;
@@ -1701,7 +1702,7 @@ public class APKExtractorActivity extends BaseActivity {
                         if (files != null) {
                             for (File f : files) {
                                 if (f.isFile() && f.getName().endsWith(".apk")) {
-                                    fileUris.add(FileProvider.getUriForFile(this, "io.github.abdurazaaqmohammed.MPManager.provider", f));
+                                    fileUris.add(FileProvider.getUriForFile(this, AppAuthority.provider(this), f));
                                 }
                             }
                         }
@@ -1753,7 +1754,7 @@ public class APKExtractorActivity extends BaseActivity {
                     .setType("application/vnd.android.package-archive")
                     .putParcelableArrayListExtra(Intent.EXTRA_STREAM, fileUris);
         } else {
-            Uri u = FileProvider.getUriForFile(this, "io.github.abdurazaaqmohammed.MPManager.provider", single);
+            Uri u = FileProvider.getUriForFile(this, AppAuthority.provider(this), single);
             intent = new Intent(Intent.ACTION_SEND)
                     .setType("application/vnd.android.package-archive")
                     .putExtra(Intent.EXTRA_STREAM, u);

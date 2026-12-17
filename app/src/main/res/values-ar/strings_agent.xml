@@ -389,6 +389,12 @@
     <string name="studio_chat_start_edit">بدّل شي حاجة فالمشروع وركّبها</string>
     <string name="studio_chat_start_images">بدّل الأيقونة والصور</string>
     <string name="studio_chat_start_test">جرب الموديل دابا</string>
+    <string name="studio_watch_start">شاهد الشاشة شوية</string>
+    <string name="studio_watch_on">كيسجل</string>
+    <string name="studio_watch_ready">كنشوف الشاشة: %1$d صورة. آخر وحدة كتمشي مع الرسالة الجاية.</string>
+    <string name="agent_profile_title">عليّ</string>
+    <string name="agent_profile_hint">شنو خاص المساعد يعرف عليك ديما</string>
+    <string name="agent_profile_saved">تسجل. من دابا كل جواب كيعرف هادشي.</string>
     <string name="ap_url_hint">عنوان الخدمة (Base URL)</string>
     <string name="ap_save">احفظ</string>
     <string name="ap_pick_keyed">الصق مفتاح هذا المزوّد ثم اجلب موديلاته.</string>

@@ -105,6 +105,14 @@ public class AgentSettingsActivity extends BaseActivity implements AssistantCont
         toolbar.setTitle(R.string.ap_title);
         toolbar.setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material);
         toolbar.setNavigationOnClickListener(v -> finish());
+        // About me lives in the settings, one tap from the top of the screen.
+        MaterialButton about = new MaterialButton(this);
+        about.setText(R.string.agent_profile_title);
+        about.setContentDescription(getString(R.string.agent_profile_hint));
+        about.setOnClickListener(v -> AssistantProfile.edit(this, null));
+        toolbar.addView(about, new androidx.appcompat.widget.Toolbar.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.END));
         root.addView(toolbar, new LinearLayout.LayoutParams(-1, -2));
 
         root.addView(buildHeader(), new LinearLayout.LayoutParams(-1, -2));

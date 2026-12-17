@@ -47,6 +47,7 @@ import io.github.abdurazaaqmohammed.ui.common.util.PopupMenus;
 import io.github.abdurazaaqmohammed.util.io.FileUtils;
 import io.github.codehasan.colorpicker.extensions.Extensions;
 import io.github.abdurazaaqmohammed.util.misc.AppExecutors;
+import io.github.abdurazaaqmohammed.util.misc.AppAuthority;
 
 /**
  * Built-in HTML preview backed by the system {@link WebView} (no external engine).
@@ -341,7 +342,7 @@ public class HtmlViewerActivity extends BaseActivity {
     private void openExternally() {
         try {
             Uri uri = FileProvider.getUriForFile(this,
-                    "io.github.abdurazaaqmohammed.MPManager.provider", file);
+                    AppAuthority.provider(this), file);
             openInExternalApp(uri);
         } catch (Exception e) {
             new ErrorUtil(this).showError(e);
