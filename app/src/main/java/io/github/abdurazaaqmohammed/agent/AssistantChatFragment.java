@@ -108,6 +108,12 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     private volatile boolean cancelled;
     /** The context that arrived while the thread was still loading; applied once it is in. */
     private android.content.Intent pendingInitial;
+    /** Reading the reply aloud, and the engine that does it. */
+    private android.speech.tts.TextToSpeech tts;
+    private boolean speakReplies;
+    private com.google.android.material.chip.Chip speakChip;
+    /** Screen capture consent is per session; the answer is used once and never stored. */
+    private boolean screenShotPending;
     private android.widget.HorizontalScrollView actionScroll;
     private boolean compact;
     private Context panelTheme;
@@ -307,6 +313,10 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         voiceChip = actionChip(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_voice), v -> toggleVoice());
         actions.addView(voiceChip);
         actions.addView(actionChip(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_paste_link), v -> pasteLink()));
+        actions.addView(actionChip(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_screen_chip), v -> askToSeeScreen()));
+        actions.addView(actionChip(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_test_chip), v -> runSelfTest()));
+        speakChip = actionChip(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_speak_off), v -> toggleSpeech());
+        actions.addView(speakChip);
         actionScroll.addView(actions);
         composer.addView(actionScroll, new LinearLayout.LayoutParams(-1, -2));
 
@@ -393,6 +403,20 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         drainWhenReady();
         showEmptyState();
         return root;
+    }
+
+    @Override
+    public void onDestroyView() {
+        super.onDestroyView();
+        if (tts != null) {
+            try {
+                tts.stop();
+                tts.shutdown();
+            } catch (Throwable ignored) {
+            }
+            tts = null;
+            speakReplies = false;
+        }
     }
 
     @Override public void onSaveInstanceState(Bundle state) {
@@ -2138,6 +2162,14 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.GetContent(), uri -> {
                 if (uri != null) decompilePicked(uri);
             });
+    private final androidx.activity.result.ActivityResultLauncher<android.content.Intent> screenConsentLauncher =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() != android.app.Activity.RESULT_OK || result.getData() == null) {
+                    addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_screen_denied), false);
+                    return;
+                }
+                captureScreen(result.getData());
+            });
     private final androidx.activity.result.ActivityResultLauncher<String> micPermission =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.RequestPermission(), ok -> {
                 if (ok) toggleVoice(); else addBubble("Microphone permission denied.", false);
@@ -2328,6 +2360,137 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         String cur = input.getText().toString();
         input.setText((cur.isEmpty() ? "Look at this link and tell me what it is: " : cur + " ") + link);
         input.setSelection(input.getText().length());
+    }
+
+    /** One frame of the screen, attached as an image and asked about, in one tap. */
+    private void askToSeeScreen() {
+        android.content.Intent consent = AssistantScreenCapture.consentIntent(requireContext());
+        if (consent == null) {
+            addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_screen_unavailable), false);
+            return;
+        }
+        try {
+            screenConsentLauncher.launch(consent);
+        } catch (Throwable error) {
+            addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_screen_unavailable), false);
+        }
+    }
+
+    private void captureScreen(android.content.Intent consent) {
+        screenShotPending = true;
+        addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_screen_taking), false);
+        AssistantScreenCapture.capture(requireContext(), consent, new AssistantScreenCapture.Callback() {
+            @Override
+            public void onCaptured(File png) {
+                screenShotPending = false;
+                if (getView() == null || !isAdded()) return;
+                pending.add(png);
+                updatePending();
+                input.setText(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_screen_question));
+                input.setSelection(input.getText().length());
+                addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_screen_ready, png.length() / 1024), false);
+            }
+
+            @Override
+            public void onFailed(String reason) {
+                screenShotPending = false;
+                if (getView() == null || !isAdded()) return;
+                addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_screen_failed, reason), false);
+            }
+        });
+    }
+
+    /**
+     * One real request to the configured model, with the result on screen: endpoint, model, status,
+     * how long it took and the answer. This is how he can tell whether it works before relying on it.
+     */
+    private void runSelfTest() {
+        if (busy.get()) return;
+        final AgentClient client = clientForTurn();
+        addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_test_running,
+                client.getBaseUrl(), client.modelUsed()), false);
+        exec.execute(() -> {
+            long started = System.currentTimeMillis();
+            String reply = "";
+            String problem = null;
+            try {
+                com.google.gson.JsonArray one = new com.google.gson.JsonArray();
+                com.google.gson.JsonObject user = new com.google.gson.JsonObject();
+                user.addProperty("role", "user");
+                user.addProperty("content", "Reply with one short sentence: what are you?");
+                one.add(user);
+                com.google.gson.JsonObject message = client.chat(one, null, 45000);
+                com.google.gson.JsonElement content = message.get("content");
+                reply = content != null && content.isJsonPrimitive() ? clean(content.getAsString()) : "";
+            } catch (Throwable error) {
+                problem = AgentErrors.describe(error);
+                if (AgentErrors.isTlsProblem(error)) {
+                    problem = problem + " · " + getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_error_tls);
+                }
+            }
+            final long ms = System.currentTimeMillis() - started;
+            final String ok = reply;
+            final String bad = problem;
+            ui.post(() -> {
+                if (getView() == null || !isAdded()) return;
+                if (bad != null) {
+                    addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_test_failed,
+                            client.getBaseUrl(), client.modelUsed(), ms, bad), false);
+                } else if (ok.isEmpty()) {
+                    addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_test_empty,
+                            client.getBaseUrl(), client.modelUsed(), ms), false);
+                } else {
+                    addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_test_ok,
+                            client.getBaseUrl(), client.modelUsed(), ms, ok), false);
+                    setModelStatus(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_model_status_answered,
+                            client.modelUsed()));
+                }
+            });
+        });
+    }
+
+    /** Replies read aloud, on demand: nothing is spoken until he turns it on. */
+    private void toggleSpeech() {
+        if (tts == null) {
+            tts = new android.speech.tts.TextToSpeech(requireContext(), status -> {
+                if (status == android.speech.tts.TextToSpeech.SUCCESS && tts != null) {
+                    speakReplies = true;
+                    paintSpeakChip();
+                } else {
+                    addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_tts_unavailable), false);
+                }
+            });
+            try {
+                tts.setLanguage(java.util.Locale.forLanguageTag("ar"));
+            } catch (Throwable ignored) {
+            }
+            return;
+        }
+        speakReplies = !speakReplies;
+        if (!speakReplies) {
+            try {
+                tts.stop();
+            } catch (Throwable ignored) {
+            }
+        }
+        paintSpeakChip();
+    }
+
+    private void paintSpeakChip() {
+        if (speakChip == null) return;
+        speakChip.setText(getString(speakReplies
+                ? io.github.abdurazaaqmohammed.MPManager.R.string.agent_speak_on
+                : io.github.abdurazaaqmohammed.MPManager.R.string.agent_speak_off));
+    }
+
+    /** Says one reply aloud, quietly: a missing engine must never cost him the answer. */
+    private void speak(String text) {
+        if (!speakReplies || tts == null || text == null || text.isEmpty()) return;
+        try {
+            String spoken = text.length() > 600 ? text.substring(0, 600) : text;
+            tts.speak(spoken, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "studio-reply");
+        } catch (Throwable ignored) {
+        }
     }
 
     private void toggleVoice() {
@@ -2688,7 +2851,10 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             if (getView() == null || !isAdded()) return;
             var suggestion = reviewIdentity == null ? null : AssistantMaintenance.parse(text);
             if (suggestion != null) offerMaintenanceSearch(reviewIdentity, suggestion);
-            else recordTurn("assistant", text, null);
+            else {
+                recordTurn("assistant", text, null);
+                speak(text);
+            }
         });
     }
 

@@ -337,6 +337,23 @@
     <string name="ap_key_saved_summary">✓ saved · %1$d chars, ends %2$s</string>
     <string name="agent_error_auth_fingerprint">The key the app is holding is %1$d characters and ends with %2$s: compare that with the key at the provider.</string>
     <string name="agent_error_auth_nokey_stored">No key is stored at all, so the field is empty.</string>
+    <string name="agent_screen_chip">See the screen</string>
+    <string name="agent_screen_denied">Screen capture was not allowed, so there is nothing to look at.</string>
+    <string name="agent_screen_unavailable">This device does not offer screen capture to apps.</string>
+    <string name="agent_screen_taking">Taking one frame of the screen...</string>
+    <string name="agent_screen_ready">Screen attached (%1$d KB). It goes with your next message.</string>
+    <string name="agent_screen_failed">Could not capture the screen: %1$s</string>
+    <string name="agent_screen_question">What is on this screen, and what should I do first?</string>
+    <string name="agent_test_chip">Test now</string>
+    <string name="agent_test_running">Testing %1$s with model %2$s...</string>
+    <string name="agent_test_ok">It works. %1$s · %2$s · %3$d ms
+Answer: %4$s</string>
+    <string name="agent_test_empty">The provider answered with nothing. %1$s · %2$s · %3$d ms</string>
+    <string name="agent_test_failed">It failed. %1$s · %2$s · %3$d ms
+%4$s</string>
+    <string name="agent_speak_on">Voice out: on</string>
+    <string name="agent_speak_off">Voice out: off</string>
+    <string name="agent_tts_unavailable">No speech engine on this device. Install one in Android settings, then try again.</string>
     <string name="ap_url_hint">Service address (Base URL)</string>
     <string name="ap_save">Save</string>
     <string name="ap_pick_keyed">Paste this provider key, then fetch its models.</string>

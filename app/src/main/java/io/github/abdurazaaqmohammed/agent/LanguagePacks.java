@@ -25,6 +25,7 @@ public final class LanguagePacks {
     public static final String SHELL = "shell";
     public static final String JAVASCRIPT = "javascript";
     public static final String XML = "xml";
+    public static final String ANDROID_BUILD = "android-build";
 
     private static final ConcurrentHashMap<String, String> CACHE = new ConcurrentHashMap<>();
 
@@ -107,7 +108,14 @@ public final class LanguagePacks {
      */
     public static String forProject(Context context) {
         String smali = load(context, SMALI);
-        if (smali == null) return null;
-        return smali;
+        String build = load(context, ANDROID_BUILD);
+        if (smali == null) return build;
+        if (build == null) return smali;
+        return smali + "\n\n" + build;
+    }
+
+    /** The build pack on its own, for a project made of Gradle files rather than a decoded APK. */
+    public static String buildPack(Context context) {
+        return load(context, ANDROID_BUILD);
     }
 }

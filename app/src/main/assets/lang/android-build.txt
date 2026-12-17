@@ -1,0 +1,50 @@
+# How an Android app is put together, and the order to build one
+
+This is the map to follow when the user asks for an app, a screen, or a change that touches the
+build: what the files are, which one owns which decision, and the order that avoids a rebuild loop.
+
+## The project layout
+- `settings.gradle` names the modules and the repositories. One module is normal: `:app`.
+- `build.gradle` at the root carries the Android Gradle Plugin version; `app/build.gradle` carries
+  this app's `namespace`, `compileSdk`, `minSdk`, `targetSdk`, `versionCode`, `versionName`,
+  dependencies and signing.
+- `app/src/main/AndroidManifest.xml` declares the package, the application block, activities,
+  permissions and the launcher intent filter.
+- `app/src/main/java/<package>/` holds the code; `app/src/main/res/` holds `layout/`, `values/`,
+  `drawable/`, `mipmap/`; `app/src/main/assets/` holds raw files.
+- `gradlew` is the wrapper; without it the build needs a Gradle install.
+
+## The order that works
+1. Decide the package name and the app label first: everything else refers to them.
+2. Manifest: application block, one activity with `android:exported="true"` and the MAIN/LAUNCHER
+   intent filter, a theme, a label, an icon.
+3. Strings in `res/values/strings.xml`, not hardcoded in layouts: the label, the texts, the titles.
+4. Layout or code-built UI, then the activity that fills it.
+5. Build debug: `./gradlew :app:assembleDebug` (or `gradle :app:assembleDebug`).
+6. The APK lands in `app/build/outputs/apk/debug/app-debug.apk`. Install it, then read the log if it
+   does not open: `adb logcat` or the app's own log viewer.
+
+## Gradle facts that decide whether it builds
+- `compileSdk` must be an SDK installed on the machine; `minSdk` decides which APIs are safe to call.
+- An activity named in the manifest must exist in the code with that exact fully qualified name.
+- Every `@string/x`, `@drawable/y`, `@layout/z` reference must resolve, or the resource step fails.
+- A dependency must be reachable from the repositories in `settings.gradle`; offline builds only see
+  what is already cached.
+- `namespace` in `app/build.gradle` is the package for `R`; the manifest `package` attribute is only
+  the app id in older setups. Keep them equal unless there is a reason not to.
+
+## Signing
+A debug build is signed with the debug keystore automatically. To sign by hand:
+`apksigner sign --ks keystore.jks --ks-key-alias <alias> --out signed.apk unsigned.apk`, after
+`zipalign -f -p 4 unsigned.apk aligned.apk`. `apksigner verify --print-certs signed.apk` proves it.
+An APK installs over another only when the signing key matches, so a rebuilt app usually needs the
+old one uninstalled first.
+
+## What this app can and cannot do on the phone
+- It decodes an APK to smali and resources, edits the project, and rebuilds and signs it with its own
+  engine: that is the loop to use for an existing APK.
+- Building a Gradle project from Java sources needs a Gradle toolchain on the device. If Termux is
+  installed and set up, the project can be built through it; if not, say so plainly instead of
+  claiming the build ran.
+- A scaffold writes real files the user can open and edit. It is not a promise that the build will
+  succeed on a device without a toolchain.

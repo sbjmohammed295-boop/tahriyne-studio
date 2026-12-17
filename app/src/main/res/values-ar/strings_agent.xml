@@ -342,6 +342,23 @@
     <string name="ap_key_saved_summary">✓ محفوظ · %1$d حرفاً، ينتهي بـ %2$s</string>
     <string name="agent_error_auth_fingerprint">المفتاح اللي عند التطبيق %1$d حرفاً وكينتهي بـ %2$s: قارنو بالمفتاح اللي عند المزود.</string>
     <string name="agent_error_auth_nokey_stored">ماكاين حتى مفتاح محفوظ، الخانة خاوية.</string>
+    <string name="agent_screen_chip">شوف الشاشة</string>
+    <string name="agent_screen_denied">ماسمحتيش بتصوير الشاشة، إذن ماكاين ما نشوف.</string>
+    <string name="agent_screen_unavailable">هاد الجهاز ماكيعطيش تصوير الشاشة للتطبيقات.</string>
+    <string name="agent_screen_taking">كناخد تصويرة وحدة ديال الشاشة...</string>
+    <string name="agent_screen_ready">الشاشة تعلقات (%1$d كيلوبايت). غادي تمشي مع الرسالة الجاية.</string>
+    <string name="agent_screen_failed">تعذّر تصوير الشاشة: %1$s</string>
+    <string name="agent_screen_question">شنو كاين فهاد الشاشة، وشنو أول حاجة نديرو؟</string>
+    <string name="agent_test_chip">جرب دابا</string>
+    <string name="agent_test_running">كنجرب %1$s بالموديل %2$s...</string>
+    <string name="agent_test_ok">خدام. %1$s · %2$s · %3$d مللي ثانية
+الجواب: %4$s</string>
+    <string name="agent_test_empty">المزود جاوب بلا شي حاجة. %1$s · %2$s · %3$d مللي ثانية</string>
+    <string name="agent_test_failed">ما خدمش. %1$s · %2$s · %3$d مللي ثانية
+%4$s</string>
+    <string name="agent_speak_on">الصوت: شاعل</string>
+    <string name="agent_speak_off">الصوت: مطفي</string>
+    <string name="agent_tts_unavailable">ماكاين حتى محرك كلام فهاد الجهاز. نصب واحد من إعدادات أندرويد وعاود.</string>
     <string name="ap_url_hint">عنوان الخدمة (Base URL)</string>
     <string name="ap_save">احفظ</string>
     <string name="ap_pick_keyed">الصق مفتاح هذا المزوّد ثم اجلب موديلاته.</string>

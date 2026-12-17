@@ -32,3 +32,21 @@ say so instead of inventing one. After a change, name what would prove it: which
 which case to try, which test would fail before and pass after.
 
 Do not claim the change compiles unless a build ran. Do not describe code you did not read.
+
+## Android Java specifically
+An Android app has no `main`: the system creates an `Activity`, calls `onCreate(Bundle)`, and the
+activity draws whatever `setContentView` set. `onResume` runs every time the screen comes back, so
+state that must refresh belongs there, not in `onCreate`. `onDestroy` is where listeners, threads and
+engines are released.
+`Context` is the handle to resources and preferences: `getString(R.string.x)`, `getSharedPreferences`,
+`getFilesDir`. An `Activity` is a `Context`; a long-lived object must not hold one, or the screen leaks.
+`R.string.x` is an int id, not text: `getString(R.id)` reads it, and a hardcoded string in code is
+invisible to translation.
+Views are built either in a layout XML or in code with `new TextView(this)`. A `LinearLayout` with
+`setOrientation(VERTICAL)` and `setPadding` is enough for most screens; `LayoutParams` carries width,
+height, weight and margins.
+Long work never runs on the UI thread: an `ExecutorService` or a thread, then post the result back
+with `runOnUiThread` or a `Handler(Looper.getMainLooper())`. Touching a view from a background thread
+throws or corrupts the layout.
+Permissions are requested at runtime on Android 6 and later; declaring one in the manifest does not
+grant it. Storage, microphone, camera and screen capture all need their own grant.

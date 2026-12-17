@@ -364,6 +364,106 @@ public class McpProjectTools {
     }
 
     /**
+     * Writes a small, real Android project: manifest, Gradle files, one activity, its strings.
+     *
+     * <p>"Build me an app" is a real request, and the honest first step is real files the user can
+     * open and edit. The files are ordinary Gradle files; whether the build runs on the phone depends
+     * on a Gradle toolchain being present, and the answer says so instead of pretending.</p>
+     */
+    public JsonObject scaffold(JsonObject args) throws McpJson.McpToolException {
+        String path = McpJson.reqStr(args, "path");
+        String pkg = McpJson.str(args, "package", "com.example.myapp");
+        String label = McpJson.str(args, "label", "My App");
+        String activity = McpJson.str(args, "activity", "MainActivity");
+        if (!pkg.matches("[a-zA-Z][a-zA-Z0-9_]*(\\.[a-zA-Z][a-zA-Z0-9_]*)+")) {
+            throw new McpJson.McpToolException("The package must look like com.example.app, not " + pkg);
+        }
+        if (!activity.matches("[A-Z][A-Za-z0-9_]*")) {
+            throw new McpJson.McpToolException("The activity name must be a Java class name, not " + activity);
+        }
+        File root = ctx.policy.resolve(path);
+        if (!root.exists() && !root.mkdirs()) {
+            throw new McpJson.McpToolException("Cannot create the folder: " + root.getPath());
+        }
+        if (!ctx.policy.canWrite(root.getPath())) {
+            throw new McpJson.McpToolException("No write access to " + root.getPath());
+        }
+        String pkgPath = pkg.replace('.', '/');
+        List<String> written = new ArrayList<>();
+        write(new File(root, "settings.gradle"), "pluginManagement {\n    repositories { google(); mavenCentral(); gradlePluginPortal() }\n}\n"
+                + "dependencyResolutionManagement {\n    repositories { google(); mavenCentral() }\n}\n"
+                + "rootProject.name = \"" + label + "\"\ninclude ':app'\n", written);
+        write(new File(root, "build.gradle"), "plugins {\n    id 'com.android.application' version '8.5.2' apply false\n}\n", written);
+        write(new File(root, "gradle.properties"), "org.gradle.jvmargs=-Xmx1536m\nandroid.useAndroidX=true\n", written);
+        write(new File(root, "app/build.gradle"), "plugins { id 'com.android.application' }\n\n"
+                + "android {\n    namespace '" + pkg + "'\n    compileSdk 34\n\n    defaultConfig {\n"
+                + "        applicationId '" + pkg + "'\n        minSdk 23\n        targetSdk 34\n"
+                + "        versionCode 1\n        versionName '1.0'\n    }\n\n"
+                + "    buildTypes {\n        release { minifyEnabled false }\n    }\n"
+                + "    compileOptions {\n        sourceCompatibility JavaVersion.VERSION_17\n"
+                + "        targetCompatibility JavaVersion.VERSION_17\n    }\n}\n", written);
+        write(new File(root, "app/src/main/AndroidManifest.xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                + "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">\n\n"
+                + "    <application\n        android:allowBackup=\"false\"\n"
+                + "        android:label=\"@string/app_name\"\n        android:supportsRtl=\"true\"\n"
+                + "        android:theme=\"@android:style/Theme.Material.Light.NoActionBar\">\n"
+                + "        <activity android:name=\".@ACTIVITY@\" android:exported=\"true\">\n"
+                + "            <intent-filter>\n"
+                + "                <action android:name=\"android.intent.action.MAIN\" />\n"
+                + "                <category android:name=\"android.intent.category.LAUNCHER\" />\n"
+                + "            </intent-filter>\n        </activity>\n    </application>\n\n</manifest>\n"
+                        .replace("@ACTIVITY@", activity), written);
+        write(new File(root, "app/src/main/res/values/strings.xml"), "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                + "<resources>\n    <string name=\"app_name\">" + label.replace("&", "&amp;").replace("<", "&lt;") + "</string>\n"
+                + "    <string name=\"hello\">Hello from " + label.replace("&", "&amp;").replace("<", "&lt;") + "</string>\n</resources>\n", written);
+        write(new File(root, "app/src/main/java/" + pkgPath + "/" + activity + ".java"),
+                "package " + pkg + ";\n\nimport android.app.Activity;\nimport android.os.Bundle;\n"
+                        + "import android.widget.TextView;\n\n"
+                        + "/** The one screen: a title and a line of text. Edit it, then build. */\n"
+                        + "public class " + activity + " extends Activity {\n\n    @Override\n"
+                        + "    protected void onCreate(Bundle savedInstanceState) {\n        super.onCreate(savedInstanceState);\n"
+                        + "        TextView view = new TextView(this);\n"
+                        + "        view.setText(R.string.hello);\n"
+                        + "        view.setTextSize(20f);\n"
+                        + "        view.setPadding(48, 96, 48, 48);\n"
+                        + "        setContentView(view);\n    }\n}\n", written);
+        write(new File(root, "README.md"), "# " + label + "\n\n"
+                + "A small Android project written by Tahriyne Studio.\n\n"
+                + "Build it where a Gradle toolchain exists:\n\n"
+                + "    ./gradlew :app:assembleDebug\n\n"
+                + "or, with Gradle installed and no wrapper:\n\n"
+                + "    gradle :app:assembleDebug\n\n"
+                + "The APK lands in app/build/outputs/apk/debug/app-debug.apk.\n", written);
+
+        io.github.abdurazaaqmohammed.agent.AssistantProject.set(ctx.context, root, root.getPath(), written.size());
+        io.github.abdurazaaqmohammed.agent.AssistantProject.setKind(ctx.context, "gradle project");
+
+        JsonObject out = new JsonObject();
+        out.addProperty("project_dir", root.getPath());
+        out.addProperty("package", pkg);
+        out.addProperty("activity", activity);
+        out.add("files", new com.google.gson.JsonArray());
+        for (String name : written) out.getAsJsonArray("files").add(name);
+        out.addProperty("note", "Real files, attached as the current project. Edit them with mp_project_write_text. "
+                + "Building a Gradle project on the phone needs a Gradle toolchain: mp_project_build runs it through "
+                + "Termux when Termux is installed, and says so when it is not. Never claim a build ran when it did not.");
+        return out;
+    }
+
+    private static void write(File file, String content, List<String> written) throws McpJson.McpToolException {
+        File parent = file.getParentFile();
+        if (parent != null && !parent.isDirectory() && !parent.mkdirs()) {
+            throw new McpJson.McpToolException("Cannot create " + parent.getPath());
+        }
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write(content.getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new McpJson.McpToolException("Cannot write " + file.getPath() + ": " + e.getMessage());
+        }
+        written.add(file.getPath());
+    }
+
+    /**
      * Rebuild the attached project into a signed, installable APK, without asking the user to open a
      * screen or press a button. This is the second step of the one-tap flow: decode, edit, rebuild.
      */
