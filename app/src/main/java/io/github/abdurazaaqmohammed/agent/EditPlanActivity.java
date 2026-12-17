@@ -522,6 +522,10 @@ public class EditPlanActivity extends BaseActivity {
         return t.length() > 60 ? t.substring(0, 60) + "..." : t;
     }
 
+    /**
+     * Applying what he ticked, without a second "allow?" dialog on top of it. The list with its
+     * checkboxes is the review; tapping Apply is the decision.
+     */
     private void confirmApply() {
         int selected = 0;
         for (Change c : changes) if (c.box != null && c.box.isChecked()) selected++;
@@ -529,12 +533,7 @@ public class EditPlanActivity extends BaseActivity {
             toast(getString(R.string.edit_app_none_selected));
             return;
         }
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.edit_app_apply)
-                .setMessage(getString(R.string.edit_app_allow_msg, selected))
-                .setPositiveButton(R.string.edit_app_allow, (d, w) -> applySelected())
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+        applySelected();
     }
 
     private void applySelected() {

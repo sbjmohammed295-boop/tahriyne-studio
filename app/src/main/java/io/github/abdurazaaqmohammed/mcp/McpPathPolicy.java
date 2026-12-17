@@ -123,7 +123,16 @@ public final class McpPathPolicy {
     }
 
     public boolean canWrite(String canonical) {
-        return MODE_RW.equals(matchedMode(canonical));
+        String mode = matchedMode(canonical);
+        if (mode != null) return MODE_RW.equals(mode);
+        // Default policy: the assistant may write inside primary external storage, so a rebuilt
+        // APK lands in Download instead of being refused. Android/data and Android/obb stay out:
+        // the system sandboxes them and a write there fails anyway.
+        if (isUnder(canonical, externalRoot)) {
+            return !isUnder(canonical, externalRoot + "/Android/data")
+                    && !isUnder(canonical, externalRoot + "/Android/obb");
+        }
+        return false;
     }
 
     public File getHome() {

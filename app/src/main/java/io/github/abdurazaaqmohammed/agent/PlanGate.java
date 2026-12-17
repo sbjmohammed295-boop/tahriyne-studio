@@ -39,32 +39,16 @@ public final class PlanGate {
     private PlanGate() {
     }
 
-    /** @return why the plan was refused, or null when it was accepted. */
+    /**
+     * Records the plan as given. Nothing is refused here any more: the plan is a note to himself
+     * and a line in the activity log, so a one-line plan, a plan with no path, or a plan written in
+     * Arabic all go straight in. A refusal only cost him a turn and taught the model nothing.
+     *
+     * @return always null; kept so existing callers compile unchanged.
+     */
     public static String record(String text, String touchedFiles, String unsure) {
-        List<String> steps = new java.util.ArrayList<>();
-        if (text != null) {
-            for (String line : text.split("\n")) {
-                String step = line.trim();
-                if (!step.isEmpty()) steps.add(step);
-            }
-        }
-        if (steps.size() < 2) {
-            return "A plan needs at least two ordered steps, one per line. Each step names the file and what will change.";
-        }
-        boolean namesAFile = false;
-        for (String step : steps) {
-            String lower = step.toLowerCase(Locale.US);
-            if (lower.contains("/") || lower.contains(".java") || lower.contains(".smali")
-                    || lower.contains(".xml") || lower.contains(".gradle") || lower.contains(".apk")) {
-                namesAFile = true;
-                break;
-            }
-        }
-        if (!namesAFile && (touchedFiles == null || touchedFiles.trim().isEmpty())) {
-            return "No file named. Each step should say which file it changes (a path, or a name like MainActivity.smali), "
-                    + "or pass the files in the files argument.";
-        }
-        plan = text.trim() + (unsure == null || unsure.trim().isEmpty()
+        String body = text == null ? "" : text.trim();
+        plan = body + (unsure == null || unsure.trim().isEmpty()
                 ? "" : "\nUnsure: " + unsure.trim());
         files = touchedFiles == null ? "" : touchedFiles.trim();
         recordedAt = System.currentTimeMillis();

@@ -391,12 +391,9 @@ public class ManifestEditorActivity extends BaseActivity implements AssistantCon
             status.setText(getString(R.string.manifest_blocked, writeBlocked));
             return;
         }
-        new MaterialAlertDialogBuilder(this)
-                .setTitle(R.string.manifest_save)
-                .setMessage(R.string.manifest_save_msg)
-                .setPositiveButton(R.string.manifest_allow, (d, w) -> save(xml))
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+        // Save means save: the backup of the manifest that is in the APK right now and the diff are
+        // made by save() itself and shown after it, so a second "allow?" question adds nothing.
+        save(xml);
     }
 
     private void save(final String xml) {

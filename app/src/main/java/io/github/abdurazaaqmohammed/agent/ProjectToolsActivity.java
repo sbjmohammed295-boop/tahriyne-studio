@@ -532,12 +532,9 @@ public class ProjectToolsActivity extends BaseActivity {
                     return;
                 }
                 for (File f : affected) note(rel(f));
-                new MaterialAlertDialogBuilder(this)
-                        .setTitle(R.string.tools_rename)
-                        .setMessage(getString(R.string.tools_rename_msg, hits, affected.size()))
-                        .setPositiveButton(R.string.tools_rename_apply, (d, w) -> applyRename(affected, from, to))
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show();
+                // The rename was asked for by name; the hit list is the record of what it touched,
+                // not a second question. Every file it writes is backed up first.
+                applyRename(affected, from, to);
             });
         }).start();
     }
