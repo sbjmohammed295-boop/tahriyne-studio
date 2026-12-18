@@ -121,6 +121,12 @@ public class McpToolRegistry {
     /** @return the tool result as an MCP CallToolResult, or null when the tool name is unknown. */
     public JsonObject call(String name, JsonObject args) {
         try {
+            // A misspelled tool name used to fall through to "ok", which tells the model its call
+            // worked when nothing ran. Say plainly that the tool does not exist, and name it.
+            if (name == null || !tools().containsKey(name)) {
+                return McpJson.errorResult("No tool is called \"" + name + "\". Use one of the names in the"
+                        + " tools list; nothing was changed.");
+            }
             if (io.github.abdurazaaqmohammed.agent.PlanGate.blocks(name)) {
                 return McpJson.errorResult("No plan recorded yet, so this change was not made. Call mp_plan first with the"
                         + " ordered steps, each naming the file and what will change, then call " + name + " again."
