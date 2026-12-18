@@ -313,6 +313,20 @@ public class FileUtils {
     /** Asset names a bundled debug key may ship under; the first one that opens wins. */
     private static final String[] DEBUG_KEYSTORE_ASSETS = {"debug.keystore", "keystore"};
 
+    /**
+     * Passwords the bundled key may use. The keystore Studio ships is the MT-style one (alias key0,
+     * store and key password 123456), which does not open with "android". Trying only "android" made
+     * every install discard the bundled key and mint a new one on the phone, so the signer changed
+     * whenever the app data was cleared.
+     */
+    private static final String[] DEBUG_KEYSTORE_PASSWORDS = {"android", "123456"};
+
+    /** The password that actually opens the keystore at files/debug.keystore. */
+    private static volatile String sValidatedKeystorePassword;
+
+    /** True only when no shipped key opened and a new one had to be created on this phone. */
+    private static volatile boolean sDebugKeystoreGenerated;
+
     public static File getDebugKeystore(Context context) throws IOException {
         File destinationFile = new File(context.getFilesDir(), "debug.keystore");
         String path = destinationFile.getAbsolutePath();
@@ -325,29 +339,34 @@ public class FileUtils {
             }
         }
         synchronized (DEBUG_KEYSTORE_LOCK) {
-            if (!isDebugKeystoreValid(destinationFile)) {
+            String password = openPassword(destinationFile);
+            if (password == null) {
+                // Keep the keystore this install already has: a new key would break updates of every
+                // APK it signed before.
                 if (destinationFile.exists()) destinationFile.delete();
-                boolean usable = false;
                 for (String asset : DEBUG_KEYSTORE_ASSETS) {
                     try (InputStream is = context.getAssets().open(asset)) {
                         copyFile(is, destinationFile);
                     } catch (IOException missing) {
                         continue;
                     }
-                    if (isDebugKeystoreValid(destinationFile)) {
-                        usable = true;
-                        break;
-                    }
+                    password = openPassword(destinationFile);
+                    if (password != null) break;
                     destinationFile.delete();
                 }
-                // No key shipped with this build that opens with the standard password, so create the
-                // standard debug key instead of failing signing: alias androiddebugkey, password android.
-                if (!usable) createDebugKeystore(destinationFile);
-                if (!isDebugKeystoreValid(destinationFile)) {
+                // Only when no shipped key opens do we create one, and the caller says so in the
+                // result, because a generated key changes if the app data is cleared.
+                if (password == null) {
+                    createDebugKeystore(destinationFile);
+                    password = openPassword(destinationFile);
+                    sDebugKeystoreGenerated = password != null;
+                }
+                if (password == null) {
                     throw new IOException("the bundled debug key is missing or unreadable and a new one"
                             + " could not be created in " + destinationFile.getParent());
                 }
             }
+            sValidatedKeystorePassword = password;
             if (destinationFile.isFile()) {
                 sValidatedKeystorePath = path;
                 sValidatedKeystoreSize = destinationFile.length();
@@ -355,6 +374,53 @@ public class FileUtils {
             }
         }
         return destinationFile;
+    }
+
+    /**
+     * The password that opens the debug keystore Studio signs with. Always ask for it rather than
+     * passing "android": the shipped key uses 123456, and a generated one uses android.
+     */
+    public static String getDebugKeystorePassword() {
+        String known = sValidatedKeystorePassword;
+        return known == null ? DEBUG_KEYSTORE_PASSWORDS[0] : known;
+    }
+
+    /**
+     * The first known password that opens this keystore and unlocks a private key, or null. Reading
+     * the private key is what proves the password, not just the store checksum.
+     */
+    public static String openPassword(File file) {
+        if (file == null || !file.isFile()) return null;
+        for (String password : DEBUG_KEYSTORE_PASSWORDS) {
+            try (InputStream is = new FileInputStream(file)) {
+                KeyStore ks = KeyStore.getInstance("JKS");
+                ks.load(is, password.toCharArray());
+                if (ks.size() == 0) continue;
+                java.util.Enumeration<String> aliases = ks.aliases();
+                while (aliases.hasMoreElements()) {
+                    String alias = aliases.nextElement();
+                    if (!ks.isKeyEntry(alias)) continue;
+                    if (ks.getKey(alias, password.toCharArray()) != null) return password;
+                }
+            } catch (Exception wrongPassword) {
+                // Try the next known password.
+            }
+        }
+        return null;
+    }
+
+    /**
+     * True when the key Studio is signing with had to be created on this phone because no shipped
+     * key opened. That is the case that breaks updates of his own earlier builds when the app data
+     * is cleared, so the rebuild result says it out loud.
+     */
+    public static boolean isDebugKeystoreGenerated() {
+        return sDebugKeystoreGenerated;
+    }
+
+    /** True when a bundled or previously created debug key can be opened and used to sign. */
+    public static boolean isDebugKeystoreValid(File file) {
+        return openPassword(file) != null;
     }
 
     /** Writes the platform-style debug key: alias androiddebugkey, password android, valid 27 years. */
@@ -377,16 +443,6 @@ public class FileUtils {
         }
     }
 
-    public static boolean isDebugKeystoreValid(File file) {
-        if (file == null || !file.isFile()) return false;
-        try (InputStream is = new FileInputStream(file)) {
-            KeyStore ks = KeyStore.getInstance("JKS");
-            ks.load(is, "android".toCharArray());
-            return ks.size() > 0;
-        } catch (Exception e) {
-            return false;
-        }
-    }
 
     public static File getUnusedFile(File file) {
         int i = 0;

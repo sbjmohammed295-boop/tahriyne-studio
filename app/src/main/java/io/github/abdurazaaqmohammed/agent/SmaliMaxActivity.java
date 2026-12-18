@@ -330,7 +330,8 @@ public class SmaliMaxActivity extends AppCompatActivity {
             try {
                 File out = ProjectRebuild.outputFor(dir);
                 ProjectRebuild.build(this, dir, out);
-                message = getString(R.string.smalimax_rebuilt, out.getPath(), out.length() / 1024);
+                message = getString(R.string.smalimax_rebuilt, out.getPath(), out.length() / 1024)
+                        + "\n" + ProjectRebuild.signerNote(this);
             } catch (Throwable error) {
                 message = getString(R.string.smalimax_rebuild_failed, error.toString());
             }

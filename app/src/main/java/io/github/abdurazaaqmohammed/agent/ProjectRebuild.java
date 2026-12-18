@@ -67,9 +67,10 @@ public final class ProjectRebuild {
             new com.reandroid.apkeditor.compile.Builder(build, logger).runCommand();
             stripStaleSignature(unsigned);
             if (outApk.exists() && !outApk.delete()) throw new java.io.IOException("cannot replace " + outApk);
+            SigningKey signingKey = signingKey(context);
             new io.github.abdurazaaqmohammed.feature.apk.SignWrapper(
-                    io.github.abdurazaaqmohammed.util.io.FileUtils.getDebugKeystore(context),
-                    "android", true, true, true, false).signApk(unsigned, outApk);
+                    signingKey.file, signingKey.password, true, true, true, false)
+                    .signApk(unsigned, outApk);
             return outApk;
         } catch (Throwable t) {
             String msg = t.getMessage() == null ? t.toString() : t.getMessage();
@@ -81,6 +82,158 @@ public final class ProjectRebuild {
                 unsigned.delete();
             }
         }
+    }
+
+    /** The key a rebuild signs with, and whether it is the key he picked or Studio's own debug key. */
+    public static final class SigningKey {
+        public final File file;
+        public final String password;
+        /** True when this is the key from the sign settings, false when it is Studio's debug key. */
+        public final boolean chosen;
+        /** True when no shipped key opened and this key was created on the phone. */
+        public final boolean generated;
+
+        SigningKey(File file, String password, boolean chosen, boolean generated) {
+            this.file = file;
+            this.password = password;
+            this.chosen = chosen;
+            this.generated = generated;
+        }
+    }
+
+    /**
+     * The key a rebuild signs with: the one picked in the sign settings when it is set and usable,
+     * otherwise Studio's debug key. A rebuild never signs with the original APK's key, so which key
+     * it used is the fact that decides whether the result can install.
+     */
+    public static SigningKey signingKey(Context context) throws java.io.IOException {
+        File debug = io.github.abdurazaaqmohammed.util.io.FileUtils.getDebugKeystore(context);
+        android.content.SharedPreferences prefs =
+                androidx.preference.PreferenceManager.getDefaultSharedPreferences(context);
+        String path = prefs.getString("keyPath", null);
+        if (path != null && !path.isEmpty()) {
+            File picked = new File(path);
+            if (picked.isFile() && !sameFile(picked, debug)) {
+                boolean pair = path.endsWith(".pk8") || path.endsWith(".pem");
+                if (pair) return new SigningKey(picked, "", true, false);
+                String password = prefs.getString("keyPass", null);
+                if (password != null && !password.isEmpty()) {
+                    try {
+                        password = io.github.abdurazaaqmohammed.util.hash.PasswordEncryptor
+                                .decryptString(password);
+                    } catch (Throwable notEncrypted) {
+                        // Stored as plain text by an older build; use it as it is.
+                    }
+                }
+                // Without a password the key cannot be unlocked, and guessing one would fail the
+                // build with a confusing message. Fall back to the debug key and say so in the result.
+                if (password != null && !password.isEmpty()) {
+                    return new SigningKey(picked, password, true, false);
+                }
+            }
+        }
+        return new SigningKey(debug,
+                io.github.abdurazaaqmohammed.util.io.FileUtils.getDebugKeystorePassword(), false,
+                io.github.abdurazaaqmohammed.util.io.FileUtils.isDebugKeystoreGenerated());
+    }
+
+    private static boolean sameFile(File a, File b) {
+        try {
+            return a.getCanonicalPath().equals(b.getCanonicalPath());
+        } catch (java.io.IOException samePath) {
+            return a.getAbsolutePath().equals(b.getAbsolutePath());
+        }
+    }
+
+    /**
+     * The SHA-256 fingerprint of the certificate inside a signing key, or an empty string when it
+     * cannot be read. Keystore types are tried in the same order the signer tries them.
+     */
+    public static String signerFingerprint(SigningKey key) {
+        if (key == null) return "";
+        if (key.password.isEmpty() && (key.file.getName().endsWith(".pk8")
+                || key.file.getName().endsWith(".pem"))) {
+            return fingerprintOfPem(key.file);
+        }
+        for (String type : new String[]{"PKCS12", "JKS", "BKS"}) {
+            try (java.io.InputStream in = new java.io.FileInputStream(key.file)) {
+                java.security.KeyStore store =
+                        mt.signature.generate.BouncyCastleKeystoreGenerator.newKeyStore(type);
+                store.load(in, key.password.toCharArray());
+                java.security.KeyStore.PrivateKeyEntry entry =
+                        mt.signature.generate.BouncyCastleKeystoreGenerator
+                                .readPrivateKeyEntry(store, key.password.toCharArray());
+                return fingerprint(entry.getCertificate());
+            } catch (Throwable wrongType) {
+                // Try the next keystore type.
+            }
+        }
+        return "";
+    }
+
+    /** The certificate of a .pem file, when the key ships as pk8/pem rather than a keystore. */
+    private static String fingerprintOfPem(File file) {
+        try {
+            String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
+                    java.nio.charset.StandardCharsets.US_ASCII);
+            int begin = text.indexOf("-----BEGIN CERTIFICATE-----");
+            int end = text.indexOf("-----END CERTIFICATE-----");
+            if (begin < 0 || end < begin) return "";
+            String base64 = text.substring(begin + "-----BEGIN CERTIFICATE-----".length(), end)
+                    .replaceAll("\\s", "");
+            byte[] der = android.util.Base64.decode(base64, android.util.Base64.DEFAULT);
+            java.security.cert.CertificateFactory factory =
+                    java.security.cert.CertificateFactory.getInstance("X.509");
+            return fingerprint(factory.generateCertificate(new java.io.ByteArrayInputStream(der)));
+        } catch (Throwable unreadable) {
+            return "";
+        }
+    }
+
+    private static String fingerprint(java.security.cert.Certificate certificate) {
+        if (certificate == null) return "";
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(certificate.getEncoded());
+            StringBuilder hex = new StringBuilder(digest.length * 3);
+            for (byte b : digest) {
+                if (hex.length() > 0) hex.append(':');
+                hex.append(Character.toUpperCase(Character.forDigit((b >> 4) & 0xF, 16)))
+                        .append(Character.toUpperCase(Character.forDigit(b & 0xF, 16)));
+            }
+            return hex.toString();
+        } catch (Throwable hashing) {
+            return "";
+        }
+    }
+
+    /**
+     * The lines he needs after a rebuild: which key signed it, and what that means for installing
+     * it. When it falls back to Studio's own debug key, it says the key is generated on the phone,
+     * because clearing the app's data changes it and his own rebuilt APKs then stop updating each
+     * other.
+     */
+    public static String signerNote(Context context) {
+        SigningKey key;
+        try {
+            key = signingKey(context);
+        } catch (Throwable unreadable) {
+            return context.getString(io.github.abdurazaaqmohammed.MPManager.R.string.rebuild_signer_unknown);
+        }
+        String fingerprint = signerFingerprint(key);
+        if (fingerprint.isEmpty()) {
+            return context.getString(io.github.abdurazaaqmohammed.MPManager.R.string.rebuild_signer_unknown);
+        }
+        if (key.chosen) {
+            return context.getString(
+                    io.github.abdurazaaqmohammed.MPManager.R.string.rebuild_signer_note, fingerprint);
+        }
+        if (key.generated) {
+            return context.getString(
+                    io.github.abdurazaaqmohammed.MPManager.R.string.rebuild_signer_debug, fingerprint);
+        }
+        return context.getString(
+                io.github.abdurazaaqmohammed.MPManager.R.string.rebuild_signer_builtin, fingerprint);
     }
 
     /** Removes the old signature entries a rebuilt APK still carries, so signing can succeed. */

@@ -307,8 +307,9 @@ public class ImageReskinActivity extends Activity {
             try {
                 File out = ProjectRebuild.outputFor(project);
                 ProjectRebuild.build(this, project, out);
+                final String signer = ProjectRebuild.signerNote(this);
                 runOnUiThread(() -> status.setText(getString(R.string.decompile_signed_apk,
-                        out.getPath(), out.length())));
+                        out.getPath(), out.length()) + "\n" + signer));
             } catch (Throwable error) {
                 runOnUiThread(() -> status.setText(getString(R.string.reskin_failed,
                         String.valueOf(error.getMessage()))));

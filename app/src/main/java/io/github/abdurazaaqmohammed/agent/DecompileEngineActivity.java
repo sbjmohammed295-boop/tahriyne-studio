@@ -491,7 +491,8 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
                 if (signed.exists() && !signed.delete()) throw new java.io.IOException("cannot replace " + signed);
                 new io.github.abdurazaaqmohammed.feature.apk.SignWrapper(
                         io.github.abdurazaaqmohammed.util.io.FileUtils.getDebugKeystore(this),
-                        "android", true, true, true, false).signApk(rebuilt, signed);
+                        io.github.abdurazaaqmohammed.util.io.FileUtils.getDebugKeystorePassword(),
+                        true, true, true, false).signApk(rebuilt, signed);
                 final long signedSize = signed.length();
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed()) return;

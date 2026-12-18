@@ -219,6 +219,10 @@
     <string name="decompile_rebuilding">Rebuilding the project into an APK...</string>
     <string name="decompile_signing">Signing the rebuilt APK...</string>
     <string name="decompile_signed_apk">Rebuilt and signed: %1$s (%2$d bytes)</string>
+    <string name="rebuild_signer_note">Signed with the key you picked (SHA-256 %1$s). A rebuilt APK installs over the original app only if this key is the key that app was signed with, or if the original is uninstalled first.</string>
+    <string name="rebuild_signer_builtin">Signed with the Studio built-in key (SHA-256 %1$s). It is the same key on every install, so the APKs you rebuild keep updating each other. A rebuilt APK installs over the original app only if the original is uninstalled first.</string>
+    <string name="rebuild_signer_debug">Signed with the Studio debug key (SHA-256 %1$s). That key is generated on this phone, so clearing Studio data or reinstalling it changes the key, and APKs you rebuilt earlier will then refuse to update each other. A rebuilt APK installs over the original app only if the original is uninstalled first.</string>
+    <string name="rebuild_signer_unknown">The signing key could not be read, so the signer is unknown. A rebuilt APK installs over the original app only if the original is uninstalled first.</string>
     <string name="decompile_no_smali">The engine produced no smali classes, so nothing was rebuilt.</string>
     <string name="decompile_rebuild">Rebuild and sign the APK</string>
     <string name="decompile_need_project">Decompile an APK first.</string>

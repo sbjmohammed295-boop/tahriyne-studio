@@ -1397,7 +1397,8 @@ public final class McpApkTools {
                 return new SignWrapper(keyPath, keyPass, true, true, true, false);
             }
         }
-        return new SignWrapper(FileUtils.getDebugKeystore(ctx.context), "android", true, true, true, false);
+        return new SignWrapper(FileUtils.getDebugKeystore(ctx.context),
+                FileUtils.getDebugKeystorePassword(), true, true, true, false);
     }
 
     // ------------------------------------------------------------------
