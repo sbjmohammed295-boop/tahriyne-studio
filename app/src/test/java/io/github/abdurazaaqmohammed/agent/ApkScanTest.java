@@ -138,4 +138,90 @@ public class ApkScanTest {
         target[at + 2] = (byte) ((value >> 16) & 0xFF);
         target[at + 3] = (byte) ((value >> 24) & 0xFF);
     }
+
+    /** A signing block with one v2 signer whose certificate is these bytes, built the way the spec says. */
+    private static byte[] signingBlock(byte[] certificate) {
+        java.io.ByteArrayOutputStream signed = new java.io.ByteArrayOutputStream();
+        java.io.ByteArrayOutputStream digests = new java.io.ByteArrayOutputStream();
+        // one digest: length-prefixed algorithm id and digest
+        byte[] digestValue = new byte[] {1, 2, 3, 4};
+        writeLe(digests, 4 + digestValue.length);
+        writeLe(digests, 0x0103);
+        digests.write(digestValue, 0, digestValue.length);
+        writeLe(signed, digests.size());
+        signed.write(digests.toByteArray(), 0, digests.size());
+        writeLe(signed, 4 + certificate.length);
+        writeLe(signed, certificate.length);
+        signed.write(certificate, 0, certificate.length);
+        writeLe(signed, 0);
+
+        java.io.ByteArrayOutputStream signer = new java.io.ByteArrayOutputStream();
+        writeLe(signer, signed.size());
+        signer.write(signed.toByteArray(), 0, signed.size());
+        writeLe(signer, 0);
+        writeLe(signer, 4);
+        signer.write(new byte[] {0, 0, 0, 0}, 0, 4);
+
+        java.io.ByteArrayOutputStream value = new java.io.ByteArrayOutputStream();
+        writeLe(value, 4 + signer.size());
+        writeLe(value, signer.size());
+        value.write(signer.toByteArray(), 0, signer.size());
+
+        java.io.ByteArrayOutputStream block = new java.io.ByteArrayOutputStream();
+        long pairSize = 4L + value.size();
+        byte[] pair = new byte[8 + 4 + value.size()];
+        writeLeAt(pair, 0, pairSize);
+        writeLeAt(pair, 8, 0x7109871aL);
+        System.arraycopy(value.toByteArray(), 0, pair, 12, value.size());
+        long blockSize = pair.length + 8L + 16L;
+        byte[] out = new byte[8 + pair.length + 8 + 16];
+        writeLeAt(out, 0, blockSize);
+        System.arraycopy(pair, 0, out, 8, pair.length);
+        writeLeAt(out, 8 + pair.length, blockSize);
+        byte[] magic = "APK Sig Block 42".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        System.arraycopy(magic, 0, out, 8 + pair.length + 8, 16);
+        block.write(out, 0, out.length);
+        return block.toByteArray();
+    }
+
+    private static void writeLe(java.io.ByteArrayOutputStream out, long value) {
+        for (int i = 0; i < 4; i++) out.write((int) ((value >> (8 * i)) & 0xFF));
+    }
+
+    private static void writeLeAt(byte[] target, int at, long value) {
+        for (int i = 0; i < 8; i++) target[at + i] = (byte) ((value >> (8 * i)) & 0xFF);
+    }
+
+    @Test
+    public void readsTheV2SignerCertificateFromTheSigningBlock() throws Exception {
+        byte[] certificate = new byte[] {0x30, (byte) 0x82, 0x01, 0x0A, 9, 8, 7, 6, 5, 4, 3, 2, 1};
+        byte[] block = signingBlock(certificate);
+        java.util.List<String> found = ApkScan.v2Fingerprints(block);
+        assertEquals(1, found.size());
+        byte[] expected = java.security.MessageDigest.getInstance("SHA-256").digest(certificate);
+        assertEquals(ApkScan.hex(expected), found.get(0));
+    }
+
+    @Test
+    public void aBlockWithoutTheV2IdYieldsNothing() {
+        byte[] block = signingBlock(new byte[] {1, 2, 3});
+        block[8 + 8] = 0x1a;
+        block[8 + 9] = 0x71;
+        assertEquals(0, ApkScan.v2Fingerprints(block).size());
+        assertEquals(0, ApkScan.v2Fingerprints((byte[]) null).size());
+    }
+
+    /**
+     * The reader against a real APK: Tahriyne-Fixture.apk is signed v2 and v3, and its signer
+     * certificate digest was printed by apksigner (build-tools 36.0.0) as a104c6bd...1023d3.
+     */
+    @Test
+    public void readsTheSignerCertificateOfARealApk() throws Exception {
+        java.io.File apk = new java.io.File("src/test/resources/fixture-v2.apk");
+        if (!apk.isFile()) return;
+        List<String> found = ApkScan.v2Fingerprints(apk);
+        assertEquals(1, found.size());
+        assertEquals("A1:04:C6:BD:86:45:E0:FB:E3:CB:25:B9:C3:E8:9B:7A:61:38:17:98:E0:53:EF:13:53:B1:78:BE:DF:10:23:D3",
+                found.get(0));
+    }
 }

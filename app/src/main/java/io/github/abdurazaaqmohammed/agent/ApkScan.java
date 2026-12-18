@@ -67,6 +67,8 @@ public final class ApkScan {
         public final List<String> permissions = new ArrayList<>();
         public final List<String> exported = new ArrayList<>();
         public final List<String> certificates = new ArrayList<>();
+        /** The v2/v3 signer certificate digests, read from the APK Signing Block. */
+        public final List<String> v2Certificates = new ArrayList<>();
         public String hermesHeader = "";
         public final List<String> hermesStrings = new ArrayList<>();
         public String dartDetail = "";
@@ -129,6 +131,20 @@ public final class ApkScan {
                         if (!report.certificates.contains(fingerprint)) report.certificates.add(fingerprint);
                     }
                 }
+            }
+            // A modern APK is signed v2 only, so the v1 files above can be absent. The signer
+            // certificate then lives in the APK Signing Block, which is not a zip entry.
+            try {
+                java.util.List<String> v2Prints = v2Fingerprints(apk);
+                if (!v2Prints.isEmpty()) {
+                    report.v2Signed = true;
+                    report.v2Certificates.addAll(v2Prints);
+                    for (String fingerprint : v2Prints) {
+                        if (!report.certificates.contains(fingerprint)) report.certificates.add(fingerprint);
+                    }
+                }
+            } catch (Throwable error) {
+                report.notes.add("v2 signing block could not be read: " + error.getClass().getSimpleName());
             }
             report.dexFiles = dexNames.size();
             report.abis.addAll(abis);
@@ -310,6 +326,123 @@ public final class ApkScan {
         return out;
     }
 
+    /**
+     * The SHA-256 of the signer certificate in the APK Signing Block (v2 scheme, id 0x7109871a).
+     *
+     * <p>An APK signed only with v2 or v3 has no META-INF certificate file at all, so reading the
+     * v1 files alone reports "no certificates" for most modern apps. This reads the block itself:
+     * the end of central directory, the 16-byte magic before it, the length-prefixed id/value
+     * pairs, then the first certificate of the first signer.</p>
+     *
+     * <p>This reads a certificate; it does not verify the signature. Nothing here claims the APK
+     * is validly signed.</p>
+     */
+    public static List<String> v2Fingerprints(java.io.File apk) {
+        if (apk == null || !apk.isFile()) return new ArrayList<>();
+        try (java.io.RandomAccessFile file = new java.io.RandomAccessFile(apk, "r")) {
+            long length = file.length();
+            int tailSize = (int) Math.min(length, 64L * 1024L);
+            byte[] tail = new byte[tailSize];
+            file.seek(length - tailSize);
+            file.readFully(tail);
+            int eocd = -1;
+            for (int i = tailSize - 22; i >= 0; i--) {
+                if ((tail[i] & 0xFF) == 0x50 && (tail[i + 1] & 0xFF) == 0x4B
+                        && (tail[i + 2] & 0xFF) == 0x05 && (tail[i + 3] & 0xFF) == 0x06) {
+                    eocd = i;
+                    break;
+                }
+            }
+            if (eocd < 0) return new ArrayList<>();
+            long centralDirectory = u32(tail, eocd + 16);
+            if (centralDirectory < 32 || centralDirectory > length) return new ArrayList<>();
+            byte[] footer = new byte[24];
+            file.seek(centralDirectory - 24);
+            file.readFully(footer);
+            if (!"APK Sig Block 42".equals(new String(footer, 8, 16, java.nio.charset.StandardCharsets.US_ASCII))) {
+                return new ArrayList<>();
+            }
+            long size = u64(footer, 0);
+            long total = size + 8L;
+            long start = centralDirectory - total;
+            if (start < 0 || total > 64L * 1024L * 1024L) return new ArrayList<>();
+            byte[] block = new byte[(int) total];
+            file.seek(start);
+            file.readFully(block);
+            return v2Fingerprints(block);
+        } catch (Throwable error) {
+            return new ArrayList<>();
+        }
+    }
+
+    /** The same read, on the signing block bytes: size, then id/value pairs, ending with the magic. */
+    public static List<String> v2Fingerprints(byte[] block) {
+        List<String> out = new ArrayList<>();
+        if (block == null || block.length < 32) return out;
+        try {
+            int limit = block.length - 24;
+            int offset = 8;
+            while (offset + 12 <= limit) {
+                long pairSize = u64(block, offset);
+                if (pairSize < 4 || pairSize > limit - offset) break;
+                long id = u32(block, offset + 8);
+                int valueStart = offset + 12;
+                int valueLength = (int) (pairSize - 4);
+                if (id == 0x7109871aL && valueLength > 8) {
+                    for (String fingerprint : v2Value(block, valueStart, valueLength)) {
+                        if (!out.contains(fingerprint)) out.add(fingerprint);
+                    }
+                }
+                offset = valueStart + valueLength;
+            }
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    /** signers -> first signer -> signed data -> certificates -> first certificate. */
+    private static List<String> v2Value(byte[] value, int start, int length) {
+        List<String> out = new ArrayList<>();
+        try {
+            int p = start;
+            int end = start + length;
+            if (p + 8 > end) return out;
+            // Three length prefixes before the signed data: the signers sequence, the first
+            // signer, and that signer's signed data. Verified against a real APK: reading one
+            // level too shallow lands 4 bytes into the certificate and yields a wrong digest.
+            int signersLength = (int) u32(value, p);
+            p += 4;
+            int signerLength = (int) u32(value, p);
+            p += 4;
+            if (signersLength <= 0 || signerLength <= 0 || p + 4 > end) return out;
+            int signedDataLength = (int) u32(value, p);
+            p += 4;
+            int signedDataEnd = p + signedDataLength;
+            if (signedDataLength <= 0 || signedDataEnd > end) return out;
+            int digestsLength = (int) u32(value, p);
+            p += 4 + digestsLength;
+            if (p + 4 > signedDataEnd) return out;
+            int certificatesLength = (int) u32(value, p);
+            p += 4;
+            int certificatesEnd = p + certificatesLength;
+            if (certificatesLength <= 0 || certificatesEnd > signedDataEnd) return out;
+            int certificateLength = (int) u32(value, p);
+            p += 4;
+            if (certificateLength <= 0 || p + certificateLength > certificatesEnd) return out;
+            byte[] der = java.util.Arrays.copyOfRange(value, p, p + certificateLength);
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(der);
+            out.add(hex(digest));
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    private static long u64(byte[] b, int at) {
+        long value = 0;
+        for (int i = 7; i >= 0; i--) value = (value << 8) | (b[at + i] & 0xFFL);
+        return value;
+    }
+
     static String hex(byte[] bytes) {
         StringBuilder sb = new StringBuilder();
         for (int i = 0; i < bytes.length; i++) {
@@ -433,7 +566,11 @@ public final class ApkScan {
                 + (report.permissions.isEmpty() ? "none" : String.join(", ", report.permissions)));
         out.add("Exported components (" + report.exported.size() + "): "
                 + (report.exported.isEmpty() ? "none" : String.join(", ", report.exported)));
-        out.add("Certificates: " + (report.certificates.isEmpty() ? "none read" : String.join(", ", report.certificates)));
+        out.add("Certificates: " + (report.certificates.isEmpty() ? "none read" : String.join(", ", report.certificates))
+                + (report.v2Certificates.isEmpty() ? "" : " (v2 signer)"));
+        if (!report.certificates.isEmpty()) {
+            out.add("  read from the signature, not verified: this is the certificate digest, not a proof the APK is validly signed");
+        }
         if (!report.hermesHeader.isEmpty()) {
             out.add("Hermes: " + report.hermesHeader);
             if (!report.hermesStrings.isEmpty()) out.add("  strings: " + String.join(" | ", report.hermesStrings));
