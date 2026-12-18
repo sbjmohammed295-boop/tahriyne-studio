@@ -753,10 +753,10 @@
                    android:name="android.accessibilityservice"
                    android:resource="@xml/accessibility_service" />
            </service>
-           <activity android:name=".agent.ImageReskinActivity" android:exported="false" android:label="@string/reskin_title" />
-           <activity android:name=".agent.SmaliMaxActivity" android:exported="false" android:label="@string/smalimax_title" />
-           <activity android:name=".agent.ScanReportActivity" android:exported="false" android:label="@string/scan_title" />
-           <activity android:name=".agent.CouncilActivity" android:exported="false" android:label="مجلس النماذج" />
-           <activity android:name=".agent.WebCheckActivity" android:exported="false" android:label="فحص صفحة" />
+           <activity android:name="io.github.abdurazaaqmohammed.agent.ImageReskinActivity" android:exported="false" android:label="@string/reskin_title" />
+           <activity android:name="io.github.abdurazaaqmohammed.agent.SmaliMaxActivity" android:exported="false" android:label="@string/smalimax_title" />
+           <activity android:name="io.github.abdurazaaqmohammed.agent.ScanReportActivity" android:exported="false" android:label="@string/scan_title" />
+           <activity android:name="io.github.abdurazaaqmohammed.agent.CouncilActivity" android:exported="false" android:label="مجلس النماذج" />
+           <activity android:name="io.github.abdurazaaqmohammed.agent.WebCheckActivity" android:exported="false" android:label="فحص صفحة" />
     </application>
 </manifest>
