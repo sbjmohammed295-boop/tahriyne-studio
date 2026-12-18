@@ -22,6 +22,7 @@ public class McpToolRegistry {
     private final McpNativeTools nativeTools;
     private final McpProjectTools projectTools;
     private final McpHostTools hostTools;
+    private final McpArscTools arscTools;
 
     public McpToolRegistry(McpToolContext ctx) {
         this.ctx = ctx;
@@ -31,6 +32,7 @@ public class McpToolRegistry {
         this.nativeTools = new McpNativeTools(ctx);
         this.projectTools = new McpProjectTools(ctx);
         this.hostTools = new McpHostTools(ctx);
+        this.arscTools = new McpArscTools(ctx);
     }
 
     public JsonArray listTools() {
@@ -273,6 +275,7 @@ public class McpToolRegistry {
             case "mp_host_rebuild": return hostTools.rebuild(args);
             case "mp_host_decompile_class": return hostTools.decompileClass(args);
             case "mp_host_ci_handoff": return CiHandoff.handoff(ctx.context, args);
+            case "mp_host_arsc_list": return arscTools.list(args);
             default:
                 return null;
         }
@@ -708,6 +711,11 @@ public class McpToolRegistry {
                         + " keeps a token.",
                 schemaProps(new String[]{"project"},
                         "project", "string", "Project folder to hand to CI"));
+        put("mp_host_arsc_list",
+                "List what an APK's resources.arsc holds: string count and packages. Read-only;"
+                        + " this tool does not change the table.",
+                schemaProps(new String[]{"apk"},
+                        "apk", "string", "Path to the APK"));
         put("mp_apk_install",
                 "Hand an APK to the Android system installer (a confirmation dialog appears on the phone).",
                 schemaProps(new String[0],
