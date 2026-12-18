@@ -76,8 +76,7 @@ public final class SmaliIndex {
         final String needle = query.trim();
         final String lower = needle.toLowerCase(Locale.ROOT);
         final String mode = kind == null ? "any" : kind.toLowerCase(Locale.ROOT);
-        List<File> files = new ArrayList<>();
-        walk(root, files, 20000);
+        List<File> files = ProjectIndexCache.files(root, 20000);
         for (File file : files) {
             if (hits.size() >= limit) break;
             String name = file.getName().toLowerCase(Locale.ROOT);
@@ -161,8 +160,7 @@ public final class SmaliIndex {
         needle = needle.replace('.', '/');
         String simple = needle.contains("/") ? needle.substring(needle.lastIndexOf('/') + 1) : needle;
 
-        List<File> files = new ArrayList<>();
-        walk(root, files, 20000);
+        List<File> files = ProjectIndexCache.files(root, 20000);
 
         if (method != null) {
             // A method: the file that declares the class when the class is named, otherwise the

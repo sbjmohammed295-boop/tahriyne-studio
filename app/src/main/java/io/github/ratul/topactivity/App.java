@@ -77,6 +77,9 @@ public class App extends Application {
         io.github.abdurazaaqmohammed.agent.FloatingAssistant.install(this);
         // APK tools can be opened directly without starting MainActivity first.
         io.github.abdurazaaqmohammed.data.prefs.UiPrefs.frameworkDir(this);
+        // Smali Max re-walks a decoded project on every query; keep that file list in the cache.
+        io.github.abdurazaaqmohammed.agent.ProjectIndexCache.setCacheDir(
+                new java.io.File(getCacheDir(), "project-index"));
         io.github.abdurazaaqmohammed.feature.webpreview.detector.WebProjectDetector.init(this);
         try {
             DexWorkspaceStore.initialize(getFilesDir());
