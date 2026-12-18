@@ -44,6 +44,7 @@ public final class AgentClient {
         String b = raw == null ? "" : raw.trim().replaceAll("\\s+", "");
         if (b.isEmpty()) return "";
         if (!b.matches("(?i)^https?://.*")) b = "https://" + b;
+        if (AnthropicAdapter.isAnthropic(b)) return b.replaceAll("/+$", "");
         int q = b.indexOf('?');
         if (q > 0) b = b.substring(0, q);
         b = b.replaceAll("/+$", "");
@@ -286,6 +287,9 @@ public final class AgentClient {
     }
 
     private JsonObject send(JsonArray messages, JsonArray tools, int readTimeoutMs, String modelId) throws Exception {
+        if (AnthropicAdapter.isAnthropic(baseUrl)) {
+            return sendAnthropic(messages, tools, readTimeoutMs, modelId);
+        }
         JsonObject body = new JsonObject();
         body.addProperty("model", modelId == null ? "" : modelId);
         body.add("messages", messages);
@@ -332,10 +336,64 @@ public final class AgentClient {
     }
 
     /**
+     * One call to Anthropic's Messages API, answered in the OpenAI shape the loop already speaks.
+     *
+     * <p>No streaming here: Anthropic's stream uses its own event names, so this build makes the
+     * plain call and the answer arrives whole. That is a real difference from the other providers
+     * and it is stated as one rather than hidden.</p>
+     */
+    private JsonObject sendAnthropic(JsonArray messages, JsonArray tools, int readTimeoutMs, String modelId) throws Exception {
+        String endpoint = AnthropicAdapter.endpoint(baseUrl);
+        JsonObject body = AnthropicAdapter.body(messages, tools, modelId, AnthropicAdapter.DEFAULT_MAX_TOKENS);
+        HttpURLConnection c = (HttpURLConnection) new URL(endpoint).openConnection();
+        c.setConnectTimeout(30000);
+        c.setReadTimeout(readTimeoutMs);
+        c.setRequestMethod("POST");
+        c.setDoOutput(true);
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("anthropic-version", AnthropicAdapter.VERSION);
+        if (!apiKey.isEmpty()) c.setRequestProperty("x-api-key", apiKey);
+        try (OutputStream os = c.getOutputStream()) {
+            os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+        }
+        active = c;
+        int code;
+        String text;
+        try {
+            code = c.getResponseCode();
+            InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            text = in == null ? "" : read(in);
+        } finally {
+            active = null;
+        }
+        if (code >= 400) {
+            throw new HttpError(endpoint, code, text,
+                    c.getHeaderField("Retry-After"), c.getHeaderField("anthropic-ratelimit-requests-limit"),
+                    c.getHeaderField("anthropic-ratelimit-requests-remaining"),
+                    c.getHeaderField("anthropic-ratelimit-requests-reset"));
+        }
+        JsonObject root = JsonParser.parseString(text).getAsJsonObject();
+        lastRoot = root;
+        lastModelUsed = modelId == null ? "" : modelId;
+        JsonObject message = AnthropicAdapter.message(root);
+        String stop = AnthropicAdapter.stopReason(root);
+        if ("max_tokens".equals(stop)) {
+            // Say it in the reply itself rather than letting a truncated answer look complete.
+            message.addProperty("content", message.get("content").getAsString()
+                    + "\n\n[الرد وصل إلى حدّ الرموز المسموح عند هذا المزوّد وتم قطعه]");
+        }
+        return message;
+    }
+
+    /**
      * The same request, streamed: every text piece goes to the listener as it arrives, and the
      * returned message is the assembled one, so the tool loop does not care which mode ran.
      */
     public JsonObject chatStream(JsonArray messages, JsonArray tools, int readTimeoutMs, SseStream.Listener listener) throws Exception {
+        if (AnthropicAdapter.isAnthropic(baseUrl)) {
+            // Its stream speaks different event names; one whole answer beats a broken stream.
+            return sendAnthropic(messages, tools, readTimeoutMs, model);
+        }
         JsonObject body = new JsonObject();
         body.addProperty("model", model == null ? "" : model);
         body.add("messages", messages);

@@ -66,7 +66,11 @@ public final class ProviderCatalog {
             new Provider("opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", true, false, ""),
             new Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", true, false, ""),
             new Provider("openai", "OpenAI", "https://api.openai.com/v1", true, false, "gpt-4o-mini"),
-            new Provider("groq", "Groq", "https://api.groq.com/openai/v1", true, false, ""));
+            new Provider("groq", "Groq", "https://api.groq.com/openai/v1", true, false, ""),
+            // Anthropic is not OpenAI-compatible at /chat/completions: AnthropicAdapter translates
+            // the request to /v1/messages, the system field, tool_use blocks and tool_result blocks.
+            new Provider("anthropic", "Anthropic (Claude)", "https://api.anthropic.com", true, false,
+                    "claude-sonnet-4-5"));
 
     /**
      * The provider to fall back to when nothing is configured. It has to answer with no key, so the
