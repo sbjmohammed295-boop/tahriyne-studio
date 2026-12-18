@@ -758,5 +758,6 @@
            <activity android:name="io.github.abdurazaaqmohammed.agent.ScanReportActivity" android:exported="false" android:label="@string/scan_title" />
            <activity android:name="io.github.abdurazaaqmohammed.agent.CouncilActivity" android:exported="false" android:label="مجلس النماذج" />
            <activity android:name="io.github.abdurazaaqmohammed.agent.WebCheckActivity" android:exported="false" android:label="فحص صفحة" />
+           <activity android:name="io.github.abdurazaaqmohammed.mcp.ToolConsentActivity" android:exported="false" android:label="أدوات المساعد" />
     </application>
 </manifest>

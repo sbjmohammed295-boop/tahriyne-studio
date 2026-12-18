@@ -99,7 +99,9 @@ public final class McpPathPolicy {
 
     /** @return the matched mode, or null when no rule matched. */
     public String matchedMode(String canonical) {
-        if (isUnder(canonical, home.getPath())) return MODE_RW;
+        // Rules come first, so a deny rule can protect a folder inside the home folder. The home
+        // shortcut used to run before them, which silently ignored every rule written for a path
+        // under home.
         for (Rule rule : rules) {
             File base = new File(rule.path);
             if (!base.isAbsolute()) base = new File(home, rule.path);
@@ -107,6 +109,7 @@ public final class McpPathPolicy {
                 return rule.mode;
             }
         }
+        if (isUnder(canonical, home.getPath())) return MODE_RW;
         return null;
     }
 

@@ -104,7 +104,7 @@ public class McpServerService extends Service {
         } catch (PackageManager.NameNotFoundException e) {
             version = "?";
         }
-        protocol = new McpProtocol(new McpToolRegistry(toolContext), version, home.getPath());
+        protocol = new McpProtocol(new McpToolRegistry(toolContext), version, home.getPath(), this);
         String token = McpPrefs.authEnabled(this) ? McpPrefs.getToken(this) : null;
         McpHttpServer httpServer = new McpHttpServer(McpPrefs.getPort(this), token, protocol);
         try {

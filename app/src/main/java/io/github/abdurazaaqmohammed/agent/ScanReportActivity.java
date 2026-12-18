@@ -42,6 +42,8 @@ public class ScanReportActivity extends AppCompatActivity {
     private EditText path;
     private TextView report;
     private MaterialButton extract;
+    private ApkScan.Report last;
+    private MaterialButton remember;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -80,6 +82,12 @@ public class ScanReportActivity extends AppCompatActivity {
         row.addView(extract);
         root.addView(row);
 
+        remember = button("أضِف هذا التطبيق إلى قائمتي", v -> rememberThisApp());
+        remember.setEnabled(false);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, dp(44));
+        rp.topMargin = dp(8);
+        root.addView(remember, rp);
+
         ScrollView scroll = new ScrollView(this);
         report = new TextView(this);
         report.setTypeface(Typeface.MONOSPACE);
@@ -110,8 +118,9 @@ public class ScanReportActivity extends AppCompatActivity {
         new Thread(() -> {
             String text;
             boolean canExtract = false;
+            ApkScan.Report result = null;
             try {
-                ApkScan.Report result = ApkScan.scan(apk);
+                result = ApkScan.scan(apk);
                 // The manifest is binary inside the APK; the app already ships the parser for it.
                 try {
                     com.apk.axml.APKParser parser = new com.apk.axml.APKParser();
@@ -127,11 +136,47 @@ public class ScanReportActivity extends AppCompatActivity {
             }
             final String shown = text;
             final boolean allow = canExtract;
+            final ApkScan.Report scanned = result;
             runOnUiThread(() -> {
                 report.setText(shown);
                 extract.setEnabled(allow);
+                showOwnership(scanned);
             });
         }).start();
+    }
+
+    /** Says whether this APK is one of his own apps, and offers to add it to the local list. */
+    private void showOwnership(ApkScan.Report result) {
+        if (result == null) return;
+        last = result;
+        String certificate = result.v2Certificates.isEmpty() ? "" : result.v2Certificates.get(0);
+        String line = OwnApps.describeMatch(this, result.packageName, certificate);
+        String shown = result.packageName.isEmpty() ? line : result.packageName + " · " + line;
+        report.append("\n" + shown);
+        remember.setEnabled(!certificate.isEmpty() && !result.packageName.isEmpty());
+        Toast.makeText(this, shown, Toast.LENGTH_LONG).show();
+    }
+
+    /** Adds this APK to the local list of his apps: name, package id, signer certificate. */
+    private void rememberThisApp() {
+        if (last == null) return;
+        String certificate = last.v2Certificates.isEmpty() ? "" : last.v2Certificates.get(0);
+        if (certificate.isEmpty() || last.packageName.isEmpty()) return;
+        final EditText name = new EditText(this);
+        name.setSingleLine(true);
+        name.setHint("اسم التطبيق");
+        name.setText(last.packageName);
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("أضِف إلى قائمة تطبيقاتي")
+                .setMessage(last.packageName + "\n" + certificate)
+                .setView(name)
+                .setPositiveButton("أضِف", (dialog, which) -> {
+                    OwnApps.add(this, new OwnApps.App(name.getText().toString(), last.packageName, certificate));
+                    Toast.makeText(this, OwnApps.describeMatch(this, last.packageName, certificate),
+                            Toast.LENGTH_LONG).show();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     /** Copies the React Native bundle, or the Flutter libapp.so, next to the app's own files. */

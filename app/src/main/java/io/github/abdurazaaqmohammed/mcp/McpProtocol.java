@@ -22,11 +22,19 @@ public class McpProtocol implements McpHttpServer.JsonRpcHandler {
     private final McpToolRegistry registry;
     private final String serverVersion;
     private final String homePath;
+    /** Where the per-tool consent switches live; null means the host does not gate calls. */
+    private final android.content.Context consentContext;
 
     public McpProtocol(McpToolRegistry registry, String serverVersion, String homePath) {
+        this(registry, serverVersion, homePath, null);
+    }
+
+    public McpProtocol(McpToolRegistry registry, String serverVersion, String homePath,
+                       android.content.Context consentContext) {
         this.registry = registry;
         this.serverVersion = serverVersion;
         this.homePath = homePath;
+        this.consentContext = consentContext == null ? null : consentContext.getApplicationContext();
     }
 
     @Override
@@ -117,6 +125,11 @@ public class McpProtocol implements McpHttpServer.JsonRpcHandler {
         String name = McpJson.reqStr(params, "name");
         JsonObject args = McpJson.objectArg(params, "arguments");
         if (args == null) args = new JsonObject();
+        // The host is where consent is enforced: a tool that changes something runs only after the
+        // user switched it on. The in-app assistant keeps the path it has always had.
+        if (consentContext != null && !ToolConsent.allows(consentContext, name)) {
+            return McpJson.errorResult(ToolConsent.refusal(name));
+        }
         JsonObject result = registry.call(name, args);
         if (result == null) {
             throw new McpJson.McpToolException("Unknown tool: " + name);

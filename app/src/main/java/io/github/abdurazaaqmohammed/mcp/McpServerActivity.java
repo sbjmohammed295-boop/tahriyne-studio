@@ -62,6 +62,8 @@ public class McpServerActivity extends BaseActivity {
         toolbar.setNavigationOnClickListener(v -> finish());
         toolbar.getMenu().add(getString(R.string.mcp_regenerate_token))
                 .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        toolbar.getMenu().add("أدوات المساعد: ما يُسمح له")
+                .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         toolbar.setOnMenuItemClickListener(this::onMenuItem);
 
         status = findViewById(R.id.mcpStatus);
@@ -112,6 +114,11 @@ public class McpServerActivity extends BaseActivity {
     }
 
     private boolean onMenuItem(MenuItem item) {
+        if (item != null && item.getTitle() != null
+                && item.getTitle().toString().startsWith("أدوات المساعد")) {
+            startActivity(new android.content.Intent(this, ToolConsentActivity.class));
+            return true;
+        }
         McpPrefs.regenerateToken(this);
         tokenView.setText(getString(R.string.mcp_token_value, McpPrefs.getToken(this)));
         Extensions.showMessage(this, getString(R.string.mcp_token_regenerated));

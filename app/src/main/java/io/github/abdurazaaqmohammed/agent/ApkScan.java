@@ -74,6 +74,12 @@ public final class ApkScan {
         public String dartDetail = "";
         public final List<String> dartStrings = new ArrayList<>();
         public String obfuscatedDetail = "";
+        /** Protections found in the app's own strings, reported and never touched. */
+        public final List<String> protections = new ArrayList<>();
+        /** What can honestly be said about Dart obfuscation, for a Flutter app. */
+        public String dartObfuscation = "";
+        /** The package id, so the scan can say whether this APK is one of the user's own apps. */
+        public String packageName = "";
         public final List<String> notes = new ArrayList<>();
     }
 
@@ -152,6 +158,7 @@ public final class ApkScan {
             if (report.flutter && report.flutterDetail.isEmpty()) report.flutterDetail = "Flutter engine present";
 
             // Trackers and obfuscation, read out of the dex bytes themselves.
+            StringBuilder dexText = new StringBuilder();
             Set<String> found = new LinkedHashSet<>();
             int shortNames = 0;
             int classDefs = 0;
@@ -160,6 +167,7 @@ public final class ApkScan {
                 if (entry == null) continue;
                 byte[] bytes = readAll(zip, entry, 40 * 1024 * 1024);
                 String text = new String(bytes, "ISO-8859-1");
+                if (dexText.length() < 4_000_000) dexText.append(text, 0, Math.min(text.length(), 1_000_000));
                 for (String[] tracker : TRACKERS) {
                     if (text.contains(tracker[1])) found.add(tracker[0]);
                 }
@@ -176,6 +184,11 @@ public final class ApkScan {
                 classDefs += countOccurrences(text, ".class");
             }
             report.trackers.addAll(found);
+            try {
+                report.protections.addAll(Protections.find(dexText.toString()));
+            } catch (Throwable error) {
+                report.notes.add("Protection scan skipped: " + error.getClass().getSimpleName());
+            }
             if (shortNames >= 50) {
                 report.obfuscated = true;
                 report.obfuscatedDetail = shortNames + " short class names found (R8 or ProGuard renaming)";
@@ -185,6 +198,8 @@ public final class ApkScan {
                         : shortNames + " short class names found, below the threshold for renamed code";
             }
         }
+
+        if (report.flutter) report.dartObfuscation = Protections.dartObfuscation(report.dartStrings);
 
         // The v2 signature block sits just before the zip central directory and carries this magic.
         report.v2Signed = containsBytes(apk, "APK Sig Block 42".getBytes("US-ASCII"));
@@ -272,6 +287,7 @@ public final class ApkScan {
             org.w3c.dom.Document doc = factory.newDocumentBuilder()
                     .parse(new java.io.ByteArrayInputStream(xml.getBytes("UTF-8")));
             org.w3c.dom.Element root = doc.getDocumentElement();
+            report.packageName = root.getAttribute("package") == null ? "" : root.getAttribute("package").trim();
 
             org.w3c.dom.NodeList sdk = root.getElementsByTagName("uses-sdk");
             if (sdk.getLength() > 0) {
@@ -579,6 +595,11 @@ public final class ApkScan {
             out.add("Dart: " + report.dartDetail);
             if (!report.dartStrings.isEmpty()) out.add("  strings: " + String.join(" | ", report.dartStrings));
         }
+        if (report.flutter && !report.dartObfuscation.isEmpty()) out.add("Dart: " + report.dartObfuscation);
+        out.add("Protections present (reported, not touched): "
+                + (report.protections.isEmpty() ? "none of the known ones" : ""));
+        for (String protection : report.protections) out.add("  " + protection);
+        if (!report.protections.isEmpty()) out.add("  " + Protections.disclaimer());
         for (String note : report.notes) out.add(note);
         return out;
     }
