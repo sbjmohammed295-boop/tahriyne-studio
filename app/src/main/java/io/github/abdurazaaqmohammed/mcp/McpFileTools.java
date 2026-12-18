@@ -756,6 +756,7 @@ public final class McpFileTools {
             byte[] buffer = new byte[16384];
             int read;
             while ((read = in.read(buffer)) != -1) {
+                HostCancel.check();
                 out.write(buffer, 0, read);
             }
         }

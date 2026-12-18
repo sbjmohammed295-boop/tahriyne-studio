@@ -60,8 +60,15 @@ public class McpProtocol implements McpHttpServer.JsonRpcHandler {
         if (method == null) {
             return id == null ? null : McpJson.errorResponse(id, -32600, "Missing method");
         }
-        // Notifications (no id) produce no response.
+        // A cancellation is a notification: mark the call stopped, answer nothing.
         if (id == null) {
+            if ("notifications/cancelled".equals(method) || "notifications/cancel".equals(method)) {
+                JsonObject params = McpJson.objectArg(request, "params");
+                String target = params == null ? null
+                        : McpJson.str(params, "requestId", McpJson.str(params, "id", null));
+                String reason = params == null ? "" : McpJson.str(params, "reason", "");
+                HostCancel.cancel(target, reason);
+            }
             return null;
         }
         JsonObject params = McpJson.objectArg(request, "params");
@@ -75,8 +82,20 @@ public class McpProtocol implements McpHttpServer.JsonRpcHandler {
                     JsonObject list = new JsonObject();
                     list.add("tools", registry.listTools());
                     return McpJson.resultResponse(id, list);
-                case "tools/call":
-                    return McpJson.resultResponse(id, toolsCall(params));
+                case "tools/call": {
+                    String requestId = id.toString();
+                    HostCancel.begin(requestId);
+                    try {
+                        return McpJson.resultResponse(id, toolsCall(params));
+                    } catch (HostCancel.Cancelled stopped) {
+                        JsonObject cancelled = new JsonObject();
+                        cancelled.addProperty("cancelled", true);
+                        cancelled.addProperty("reason", stopped.getMessage());
+                        return McpJson.resultResponse(id, cancelled);
+                    } finally {
+                        HostCancel.end(requestId);
+                    }
+                }
                 case "resources/list":
                     JsonObject resources = new JsonObject();
                     resources.add("resources", new JsonArray());

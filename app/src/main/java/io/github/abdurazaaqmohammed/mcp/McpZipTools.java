@@ -602,6 +602,7 @@ public final class McpZipTools {
             byte[] buffer = new byte[16384];
             ZipEntry entry;
             while ((entry = in.getNextEntry()) != null) {
+                HostCancel.check();
                 String name = entry.getName();
                 if (wanted.size() > 0 && !wanted.contains(name)) continue;
                 File out = new File(dest, name);

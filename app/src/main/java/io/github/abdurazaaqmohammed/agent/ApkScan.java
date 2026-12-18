@@ -163,6 +163,7 @@ public final class ApkScan {
             int shortNames = 0;
             int classDefs = 0;
             for (String dex : dexNames) {
+                io.github.abdurazaaqmohammed.mcp.HostCancel.check();
                 ZipEntry entry = zip.getEntry(dex);
                 if (entry == null) continue;
                 byte[] bytes = readAll(zip, entry, 40 * 1024 * 1024);
