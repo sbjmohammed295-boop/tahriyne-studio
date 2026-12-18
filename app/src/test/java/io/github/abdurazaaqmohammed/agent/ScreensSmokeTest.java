@@ -94,4 +94,82 @@ public class ScreensSmokeTest {
     public void editPlanOpensWithNoPlan() {
         opens(EditPlanActivity.class);
     }
+
+    @Test
+    public void imageReskinOpensWithNoProject() {
+        opens(ImageReskinActivity.class);
+    }
+
+    @Test
+    public void manifestEditorOpensWithNoProject() {
+        opens(ManifestEditorActivity.class);
+    }
+
+    @Test
+    public void resourceEditorOpensWithNoProject() {
+        opens(ResourceEditorActivity.class);
+    }
+
+    @Test
+    public void toolsCenterOpensWithNothingConfigured() {
+        opens(io.github.abdurazaaqmohammed.mcp.McpServerActivity.class);
+    }
+
+    @Test
+    public void studioHomeOpens() {
+        opens(io.github.abdurazaaqmohammed.studio.StudioHomeActivity.class);
+    }
+
+    @Test
+    public void problemsScreenOpensWithNothingLogged() {
+        opens(io.github.abdurazaaqmohammed.studio.ProblemsActivity.class);
+    }
+
+    /**
+     * The screens he reaches first, opened with a real project on disk: a folder with one smali
+     * file and one xml, set the way the decompiler sets it. This is the "null project" case the
+     * empty screens never exercise.
+     */
+    @Test
+    public void theProjectScreensOpenWithARealProject() throws Exception {
+        java.io.File project = java.nio.file.Files.createTempDirectory("studio-project").toFile();
+        java.io.File smaliDir = new java.io.File(project, "smali/com/example");
+        assertTrue(smaliDir.mkdirs());
+        java.io.File smali = new java.io.File(smaliDir, "Main.smali");
+        try (java.io.FileWriter writer = new java.io.FileWriter(smali)) {
+            writer.write(".class public Lcom/example/Main;\n"
+                    + ".super Ljava/lang/Object;\n"
+                    + ".method public static main()V\n"
+                    + "    .locals 1\n"
+                    + "    const-string v0, \"hi\"\n"
+                    + "    return-void\n"
+                    + ".end method\n");
+        }
+        java.io.File xml = new java.io.File(project, "AndroidManifest.xml");
+        try (java.io.FileWriter writer = new java.io.FileWriter(xml)) {
+            writer.write("<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" "
+                    + "package=\"com.example\"><application android:label=\"x\"/></manifest>");
+        }
+        android.content.Context context =
+                androidx.test.core.app.ApplicationProvider.getApplicationContext();
+        AssistantProject.set(context, project, "/tmp/source.apk", 1);
+        AssistantProject.setOpenFile(context, smali.getAbsolutePath());
+        try {
+            opens(ProjectBrowserActivity.class);
+            opens(ProjectToolsActivity.class);
+            opens(SmaliMaxActivity.class);
+            opens(ManifestEditorActivity.class);
+            assertNotNull("the project is still readable after the screens opened",
+                    AssistantProject.source(context));
+        } finally {
+            AssistantProject.clear(context);
+            deleteTree(project);
+        }
+    }
+
+    private static void deleteTree(java.io.File file) {
+        java.io.File[] children = file.listFiles();
+        if (children != null) for (java.io.File child : children) deleteTree(child);
+        file.delete();
+    }
 }
