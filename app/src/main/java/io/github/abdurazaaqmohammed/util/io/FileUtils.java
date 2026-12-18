@@ -357,13 +357,19 @@ public class FileUtils {
                 // Only when no shipped key opens do we create one, and the caller says so in the
                 // result, because a generated key changes if the app data is cleared.
                 if (password == null) {
-                    createDebugKeystore(destinationFile);
+                    // No shipped key opens. Create one, and never leave signing impossible: if the
+                    // read-back still cannot confirm it, the file is returned anyway and the signer
+                    // gets the chance to open it. A generated key that signs is better than a
+                    // refusal, and the result says it was generated.
+                    try {
+                        createDebugKeystore(destinationFile);
+                    } catch (Exception creationFailed) {
+                        throw new IOException("no signing key could be prepared: the bundled key does"
+                                + " not open and creating one failed: " + creationFailed.getMessage());
+                    }
+                    sDebugKeystoreGenerated = true;
                     password = openPassword(destinationFile);
-                    sDebugKeystoreGenerated = password != null;
-                }
-                if (password == null) {
-                    throw new IOException("the bundled debug key is missing or unreadable and a new one"
-                            + " could not be created in " + destinationFile.getParent());
+                    if (password == null) password = "android";
                 }
             }
             sValidatedKeystorePassword = password;
@@ -386,33 +392,37 @@ public class FileUtils {
     }
 
     /**
-     * The first known password that opens this keystore and unlocks a private key, or null. Reading
-     * the private key is what proves the password, not just the store checksum.
+     * The first known password that opens this keystore and unlocks a private key, or null.
+     *
+     * <p>Read with the same implementations the signer uses, not the platform ones: Android has no
+     * "JKS" KeyStore of its own, so a plain {@code KeyStore.getInstance("JKS")} throws there and a
+     * check built on it reports every keystore as unreadable. That is exactly how a valid bundled
+     * key came to be rejected on the phone while every test on a desktop JVM passed.</p>
      */
     public static String openPassword(File file) {
         if (file == null || !file.isFile()) return null;
-        for (String password : DEBUG_KEYSTORE_PASSWORDS) {
-            try (InputStream is = new FileInputStream(file)) {
-                KeyStore ks = KeyStore.getInstance("JKS");
-                ks.load(is, password.toCharArray());
-                if (ks.size() == 0) continue;
-                java.util.Enumeration<String> aliases = ks.aliases();
-                while (aliases.hasMoreElements()) {
-                    String alias = aliases.nextElement();
-                    if (!ks.isKeyEntry(alias)) continue;
-                    if (ks.getKey(alias, password.toCharArray()) != null) return password;
+        for (String type : new String[]{"PKCS12", "JKS", "BKS"}) {
+            for (String password : DEBUG_KEYSTORE_PASSWORDS) {
+                try (InputStream is = new FileInputStream(file)) {
+                    KeyStore ks = mt.signature.generate.BouncyCastleKeystoreGenerator.newKeyStore(type);
+                    ks.load(is, password.toCharArray());
+                    if (ks.size() == 0) continue;
+                    // Unlocking the private key is what proves the password, not the store checksum.
+                    mt.signature.generate.BouncyCastleKeystoreGenerator
+                            .readPrivateKeyEntry(ks, password.toCharArray());
+                    return password;
+                } catch (Throwable wrongTypeOrPassword) {
+                    // Try the next type, then the next password.
                 }
-            } catch (Exception wrongPassword) {
-                // Try the next known password.
             }
         }
         return null;
     }
 
     /**
-     * True when the key Studio is signing with had to be created on this phone because no shipped
-     * key opened. That is the case that breaks updates of his own earlier builds when the app data
-     * is cleared, so the rebuild result says it out loud.
+     * True when the key Studio signs with had to be created on this phone because no shipped key
+     * opened. That is the case that changes the signer when the app data is cleared, so every
+     * rebuild result says it out loud.
      */
     public static boolean isDebugKeystoreGenerated() {
         return sDebugKeystoreGenerated;

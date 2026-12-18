@@ -426,6 +426,7 @@
     <string name="smalimax_edit">تعديل</string>
     <string name="smalimax_rebuild">ركّب</string>
     <string name="smalimax_rebuilding">كنركّب وكنوقّع…</string>
+    <string name="smalimax_project_gone">مجلد المشروع ما بقاش: %1$s. عاود فكّك الـAPK ومن بعد حل Smali Max.</string>
     <string name="smalimax_rebuilt">تصنع %1$s (%2$d كيلوبايت)</string>
     <string name="smalimax_rebuild_failed">التركيب فشل: %1$s</string>
     <string name="smalimax_jump">دوز لـ</string>

@@ -60,6 +60,13 @@ public class SmaliMaxActivity extends AppCompatActivity {
             finish();
             return;
         }
+        if (!new File(dir).isDirectory()) {
+            // The remembered project can be gone: a cleared cache, a deleted folder, a moved app.
+            // Saying so beats opening an empty screen that looks like the app is broken.
+            Toast.makeText(this, getString(R.string.smalimax_project_gone, dir), Toast.LENGTH_LONG).show();
+            finish();
+            return;
+        }
         index = new SmaliIndex(new File(dir));
 
         LinearLayout root = new LinearLayout(this);

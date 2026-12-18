@@ -424,6 +424,7 @@ Answer: %4$s</string>
     <string name="smalimax_edit">Edit</string>
     <string name="smalimax_rebuild">Rebuild</string>
     <string name="smalimax_rebuilding">Rebuilding and signing…</string>
+    <string name="smalimax_project_gone">The project folder is gone: %1$s. Decompile the APK again, then open Smali Max.</string>
     <string name="smalimax_rebuilt">Built %1$s (%2$d KB)</string>
     <string name="smalimax_rebuild_failed">Rebuild failed: %1$s</string>
     <string name="smalimax_jump">Jump to</string>

@@ -226,6 +226,12 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
             status.setText(R.string.decompile_idle);
             return;
         }
+        if (ApkBundle.isSplitBundle(selected)) {
+            status.setText(ApkBundle.refusal(selected));
+            runButton.setEnabled(false);
+            javaButton.setEnabled(false);
+            return;
+        }
         status.setText(getString(R.string.decompile_ready, selected.getName()));
     }
 
@@ -643,6 +649,11 @@ public class DecompileEngineActivity extends BaseActivity implements AssistantCo
         File in = new File(path);
         if (!in.isFile()) {
             status.setText(getString(R.string.decompile_not_apk, path));
+            return null;
+        }
+        if (ApkBundle.isSplitBundle(in)) {
+            // Say what the file is instead of failing later inside signing.
+            status.setText(ApkBundle.refusal(in));
             return null;
         }
         return in;

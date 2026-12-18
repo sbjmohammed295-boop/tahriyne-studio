@@ -38,6 +38,10 @@ public final class ProjectRebuild {
      * a step fails, so the assistant can report the true reason instead of a generic failure.
      */
     public static File build(Context context, File projectDir, File outApk) throws Exception {
+        // A bundle is worth naming before anything else: "no project folder" would hide the reason.
+        if (ApkBundle.isSplitBundle(projectDir)) {
+            throw new IllegalArgumentException(ApkBundle.refusal(projectDir));
+        }
         if (projectDir == null || !projectDir.isDirectory()) {
             throw new IllegalArgumentException("No project folder to rebuild: " + projectDir);
         }
