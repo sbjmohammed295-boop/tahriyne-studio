@@ -1078,10 +1078,12 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             boolean free = ModelNames.isFree(used, false);
             String line = getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_model_status_answered, used)
                     + (free ? " \u00b7 " + getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_model_status_free) : "");
+            String allowance = Allowance.line(client.lastRoot());
+            String shown = allowance.isEmpty() ? line : line + "\n" + allowance;
             ui.post(() -> {
                 if (getView() == null || !isAdded()) return;
                 if (changed) refreshModelChip();
-                setModelStatus(line);
+                setModelStatus(shown);
             });
         } catch (Throwable ignored) {
         }

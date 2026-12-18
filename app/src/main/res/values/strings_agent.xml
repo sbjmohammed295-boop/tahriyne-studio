@@ -326,6 +326,8 @@
     <string name="ap_seg_keyed">With key</string>
     <string name="ap_fetch">Fetch models</string>
     <string name="ap_test">Test</string>
+    <string name="ap_health">فحص الصحة</string>
+    <string name="ap_health_running">يفحص المزوّدين…</string>
     <string name="ap_use">Use selected</string>
     <string name="ap_remove_failing">Remove failing</string>
     <string name="ap_saved">saved</string>

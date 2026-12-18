@@ -226,6 +226,11 @@ public class AgentSettingsActivity extends BaseActivity implements AssistantCont
         actions.addView(testButton, gap);
         header.addView(actions, new LinearLayout.LayoutParams(-1, -2));
 
+        MaterialButton health = action(getString(R.string.ap_health), false, v -> healthCheck());
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, dp(48));
+        hp.topMargin = dp(8);
+        header.addView(health, hp);
+
         LinearLayout searchRow = new LinearLayout(this);
         searchRow.setOrientation(LinearLayout.HORIZONTAL);
         searchRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -522,6 +527,25 @@ public class AgentSettingsActivity extends BaseActivity implements AssistantCont
                     render();
                 });
             }
+        });
+    }
+
+    /**
+     * Ask the configured provider one trivial question, then the keyless ones if it fails, and say
+     * which one answered, with the allowance that provider itself returned.
+     */
+    private void healthCheck() {
+        if (testing) {
+            setStatus(getString(R.string.ap_testing_now));
+            return;
+        }
+        testing = true;
+        setStatus(getString(R.string.ap_health_running));
+        exec.execute(() -> {
+            ProviderHealth.Result result = ProviderHealth.check(this);
+            testing = false;
+            final String text = result.summary();
+            runOnUiThread(() -> setStatus(text));
         });
     }
 

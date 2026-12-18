@@ -235,6 +235,14 @@ public final class AgentClient {
     /** The model id the last successful request actually used, when it differs from the configured one. */
     private volatile String lastModelUsed = "";
 
+    /** The last reply body as it arrived, for the allowance a provider reports in it. */
+    private volatile JsonObject lastRoot;
+
+    /** The last reply body, or null. Used to read rate_limit where a provider sends one. */
+    public JsonObject lastRoot() {
+        return lastRoot;
+    }
+
     public String modelUsed() {
         return lastModelUsed == null || lastModelUsed.isEmpty() ? model : lastModelUsed;
     }
@@ -281,6 +289,10 @@ public final class AgentClient {
         JsonObject body = new JsonObject();
         body.addProperty("model", modelId == null ? "" : modelId);
         body.add("messages", messages);
+        if (baseUrl.contains("flm.stonech.at")) {
+            // Without this it fills max_tokens=2048 and truncates a long answer mid-file.
+            body.addProperty("max_tokens", 8192);
+        }
         if (tools != null && tools.size() > 0) {
             body.add("tools", tools);
             body.addProperty("tool_choice", "auto");
@@ -311,6 +323,7 @@ public final class AgentClient {
                     c.getHeaderField("X-RateLimit-Remaining"), c.getHeaderField("X-RateLimit-Reset"));
         }
         JsonObject root = JsonParser.parseString(text).getAsJsonObject();
+        lastRoot = root;
         JsonArray choices = root.getAsJsonArray("choices");
         if (choices == null || choices.size() == 0) throw new Exception("Empty response: " + text);
         lastModelUsed = modelId == null ? "" : modelId;
