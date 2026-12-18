@@ -272,6 +272,7 @@ public class McpToolRegistry {
             // ---------------- host build layer ----------------
             case "mp_host_rebuild": return hostTools.rebuild(args);
             case "mp_host_decompile_class": return hostTools.decompileClass(args);
+            case "mp_host_ci_handoff": return CiHandoff.handoff(ctx.context, args);
             default:
                 return null;
         }
@@ -700,6 +701,13 @@ public class McpToolRegistry {
                 schemaProps(new String[]{"project"},
                         "project", "string", "Decoded project folder",
                         "class", "string", "Fully qualified or short class name, e.g. com.example.Main"));
+        put("mp_host_ci_handoff",
+                "Write a GitHub Actions workflow into the project, pack the project into a zip, and give the"
+                        + " exact commands the user runs to push it and collect the artifact. Gradle does not run"
+                        + " on the phone: this hands the build to CI and stops there. It never pushes and never"
+                        + " keeps a token.",
+                schemaProps(new String[]{"project"},
+                        "project", "string", "Project folder to hand to CI"));
         put("mp_apk_install",
                 "Hand an APK to the Android system installer (a confirmation dialog appears on the phone).",
                 schemaProps(new String[0],
