@@ -61,6 +61,24 @@ public class ToolConsentActivity extends AppCompatActivity {
         note.setPadding(0, dp(4), 0, dp(8));
         root.addView(note);
 
+        // The opt-in progress stream: its own switch, off until it is turned on.
+        android.widget.CheckBox stream = new android.widget.CheckBox(this);
+        stream.setText("بثّ التقدّم عبر /mcp/stream");
+        stream.setTextSize(12.5f);
+        stream.setTextColor(TEXT);
+        stream.setChecked(McpPrefs.progressStreamEnabled(this));
+        stream.setOnCheckedChangeListener((button, checked) -> {
+            McpPrefs.setProgressStreamEnabled(this, checked);
+            TextView hint = new TextView(this);
+            hint.setText(checked
+                    ? "مفتوح: العميل يقدر يطلب التقدّم على /mcp/stream. باقي النقاط كما هي."
+                    : "مغلق: /mcp/stream يردّ 403 برسالة واضحة، ولا يفتح اتصالًا صامتًا.");
+            hint.setTextSize(10.5f);
+            hint.setTextColor(MUTED);
+            android.widget.Toast.makeText(this, hint.getText(), android.widget.Toast.LENGTH_LONG).show();
+        });
+        root.addView(stream);
+
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         MaterialButton on = button("تشغيل كل التعديلات", v -> {

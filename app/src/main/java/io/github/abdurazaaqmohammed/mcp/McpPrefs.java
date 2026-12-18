@@ -66,6 +66,15 @@ public final class McpPrefs {
     }
 
     /** Ordered path rules, first match wins. Serialized as a JSON array of {path, mode}. */
+    /** Whether the opt-in progress stream endpoint answers at all. Off until the user turns it on. */
+    public static boolean progressStreamEnabled(Context context) {
+        return prefs(context).getBoolean("mcp_stream_enabled", false);
+    }
+
+    public static void setProgressStreamEnabled(Context context, boolean enabled) {
+        prefs(context).edit().putBoolean("mcp_stream_enabled", enabled).apply();
+    }
+
     public static String getRulesJson(Context context) {
         return prefs(context).getString("mcp_rules", "[]");
     }

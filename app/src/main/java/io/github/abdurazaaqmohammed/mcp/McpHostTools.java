@@ -78,6 +78,7 @@ public class McpHostTools {
         if (!project.isDirectory()) {
             throw new McpJson.McpToolException("No project folder at " + projectPath);
         }
+        HostProgress.report("copy", "copying the project into the app cache", 10);
         File copy;
         try {
             copy = copyToCache(ctx.context, project);
@@ -87,7 +88,9 @@ public class McpHostTools {
         File out = new File(copy.getParentFile(), copy.getName() + "-rebuilt.apk");
         JsonObject result = new JsonObject();
         try {
+            HostProgress.report("build", "building and signing on the copy", 40);
             File built = io.github.abdurazaaqmohammed.agent.ProjectRebuild.build(ctx.context, copy, out);
+            HostProgress.report("hash", "reading the artifact back", 85);
             result.addProperty("apk", built.getAbsolutePath());
             result.addProperty("bytes", built.length());
             result.addProperty("sha256", sha256(built));
@@ -97,6 +100,7 @@ public class McpHostTools {
             result.add("certificates", certificates);
             result.addProperty("built_from", copy.getAbsolutePath());
             result.addProperty("note", "built on a copy in the app cache; the original folder was not touched");
+            HostProgress.report("done", "finished", 100);
             return result;
         } catch (Throwable error) {
             String message = error.getMessage() == null ? error.toString() : error.getMessage();
@@ -118,6 +122,7 @@ public class McpHostTools {
             throw new McpJson.McpToolException("No .dex files under " + projectPath
                     + ". Decompile the APK first, then ask for a class.");
         }
+        HostProgress.report("open", "opening the dex files with jadx", 15);
         try (jadx.api.JadxDecompiler decompiler =
                      io.github.abdurazaaqmohammed.feature.dex.JadxDecompileHelper.openDecompiler(dexFiles)) {
             StringBuilder found = new StringBuilder();
@@ -125,6 +130,7 @@ public class McpHostTools {
             for (jadx.api.JavaClass clazz : decompiler.getClasses()) {
                 HostCancel.check();
                 String name = clazz.getFullName();
+                HostProgress.report("class", name, 50);
                 if (className.isEmpty() || name.equals(className) || name.endsWith("." + className)) {
                     found.append("// ").append(name).append('\n').append(clazz.getCode()).append("\n\n");
                     matched++;

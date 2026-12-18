@@ -107,6 +107,7 @@ public class McpServerService extends Service {
         protocol = new McpProtocol(new McpToolRegistry(toolContext), version, home.getPath(), this);
         String token = McpPrefs.authEnabled(this) ? McpPrefs.getToken(this) : null;
         McpHttpServer httpServer = new McpHttpServer(McpPrefs.getPort(this), token, protocol);
+        httpServer.setProgressStreamEnabled(McpPrefs.progressStreamEnabled(this));
         try {
             httpServer.start();
         } catch (Exception e) {

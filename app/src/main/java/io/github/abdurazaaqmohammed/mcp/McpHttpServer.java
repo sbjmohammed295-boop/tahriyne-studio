@@ -50,6 +50,8 @@ public class McpHttpServer {
     private final int port;
     private final String authToken;
     private final JsonRpcHandler handler;
+    /** The opt-in progress stream. Off unless the user turned it on; off means a clear refusal. */
+    private volatile boolean progressStreamEnabled;
     private final ExecutorService pool = Executors.newCachedThreadPool();
     private ServerSocket serverSocket;
     private final AtomicBoolean running = new AtomicBoolean(false);
@@ -162,7 +164,9 @@ public class McpHttpServer {
                     return;
                 }
             }
-            if (lowerPath.equals("/mcp")) {
+            if (lowerPath.equals("/mcp/stream")) {
+                serveProgressStream(socket, request);
+            } else if (lowerPath.equals("/mcp")) {
                 serveStreamableHttp(socket, request);
             } else if (lowerPath.equals("/sse")) {
                 serveLegacySse(socket, request);
@@ -188,6 +192,72 @@ public class McpHttpServer {
                 socket.close();
             } catch (IOException ignored) {
             }
+        }
+    }
+
+    /** Turns the opt-in progress stream on or off. Called when the server starts. */
+    public void setProgressStreamEnabled(boolean enabled) {
+        this.progressStreamEnabled = enabled;
+    }
+
+    public boolean progressStreamEnabled() {
+        return progressStreamEnabled;
+    }
+
+    /**
+     * The opt-in stream: one POST, one SSE response carrying progress frames and then the result.
+     *
+     * <p>When the user has not turned it on, the answer is a plain 403 with the reason, never a
+     * connection that opens and then says nothing.</p>
+     */
+    private void serveProgressStream(Socket socket, Request request) throws IOException {
+        if (!progressStreamEnabled) {
+            writeSimple(socket, 403, "application/json",
+                    "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32000,\"message\":"
+                            + "\"The progress stream is not enabled. Turn it on in Studio's MCP settings.\"}}");
+            return;
+        }
+        if ("OPTIONS".equals(request.method)) {
+            writeSimple(socket, 204, "text/plain", "");
+            return;
+        }
+        if (!"POST".equals(request.method)) {
+            writeSimple(socket, 405, "text/plain", "Method not allowed");
+            return;
+        }
+        JsonElement[] parsed = McpJson.parseArrayOrObject(new String(request.body, StandardCharsets.UTF_8));
+        if (parsed == null) {
+            writeSimple(socket, 400, "application/json",
+                    "{\"jsonrpc\":\"2.0\",\"id\":null,\"error\":{\"code\":-32700,\"message\":\"Parse error\"}}");
+            return;
+        }
+        OutputStream out = socket.getOutputStream();
+        out.write(("HTTP/1.1 200 OK\r\n"
+                + "Content-Type: text/event-stream\r\n"
+                + "Cache-Control: no-cache\r\n"
+                + "Connection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        out.flush();
+        HostProgress.bind((stage, message, percent) -> {
+            try {
+                out.write(HostProgress.frame(stage, message, percent).getBytes(StandardCharsets.UTF_8));
+                out.flush();
+            } catch (IOException ignored) {
+                // The client hung up; the work continues and the result is simply not delivered.
+            }
+        });
+        try {
+            String sessionId = request.headers.get("mcp-session-id");
+            JsonElement[] responses = handler.handle(parsed, sessionId);
+            if (!HostProgress.usedOnThisThread()) {
+                out.write(HostProgress.noProgressFrame().getBytes(StandardCharsets.UTF_8));
+            }
+            for (JsonElement response : responses) {
+                out.write(("event: result\ndata: " + response.toString() + "\n\n")
+                        .getBytes(StandardCharsets.UTF_8));
+            }
+            out.flush();
+        } finally {
+            HostProgress.unbind();
         }
     }
 
