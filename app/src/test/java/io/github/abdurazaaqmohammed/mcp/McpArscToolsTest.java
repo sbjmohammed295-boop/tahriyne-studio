@@ -1,5 +1,6 @@
 package io.github.abdurazaaqmohammed.mcp;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -87,5 +88,73 @@ public class McpArscToolsTest {
     @Test
     public void readingTheTableNeedsNoConsentSwitch() {
         assertTrue("reading an arsc is a read", !ToolConsent.needsConsent("mp_host_arsc_list"));
+    }
+
+    /**
+     * The whole write path, on a real APK: patch app_name on a copy, read the new value back out of
+     * the rewritten APK, and prove every other entry kept its CRC.
+     */
+    @Test
+    public void theWritePathPatchesReadsBackAndLeavesEveryOtherEntryAlone() throws Exception {
+        File apk = fixture();
+        if (apk == null) return;
+        File copy = File.createTempFile("arsc-source", ".apk");
+        Files.copy(apk.toPath(), copy.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        try {
+            JsonObject args = new JsonObject();
+            args.addProperty("apk", copy.getAbsolutePath());
+            args.addProperty("name", "app_name");
+            args.addProperty("value", "Tahriyne Patched");
+            JsonObject result = registry().call("mp_host_arsc_set_string", args);
+            String text = result.toString();
+            assertTrue("the write path ran on the fixture: " + text,
+                    !text.contains("No resource called") && !text.contains("has no resources.arsc"));
+            assertTrue("the new value reads back: " + text, text.contains("Tahriyne Patched"));
+            assertTrue("it names the resource: " + text, text.contains("string/app_name"));
+            assertTrue("it lists what changed: " + text, text.contains("changed_entries"));
+            assertTrue("it says the copy is unsigned: " + text, text.contains("unsigned"));
+            assertTrue("it counted the untouched entries: " + text, text.contains("unchanged_entries"));
+
+            java.util.regex.Matcher matcher = java.util.regex.Pattern
+                    .compile("patched_apk\\\"?:\\\"?\\\"?([^\\\"]+?)\\\"?[,}]").matcher(text);
+            assertTrue("the answer names the patched file: " + text, matcher.find());
+            File patched = new File(matcher.group(1).replace("\\\\", ""));
+            assertTrue(patched.isFile());
+            // The original is untouched.
+            assertEquals(apk.length(), copy.length());
+            // Every entry except resources.arsc and the dropped signature files is byte-identical.
+            java.util.Map<String, Long> before = crcs(apk);
+            java.util.Map<String, Long> after = crcs(patched);
+            assertTrue("resources.arsc changed", !before.get("resources.arsc").equals(after.get("resources.arsc")));
+            for (String name : after.keySet()) {
+                if (name.equals("resources.arsc") || name.startsWith("META-INF/")) continue;
+                assertTrue("entry kept its CRC: " + name, before.get(name).equals(after.get(name)));
+            }
+            assertTrue("the stale signature is gone", !after.containsKey("META-INF/ANDROIDD.RSA"));
+            assertTrue("it names the keystore that could sign it: " + text, text.contains("signing_keystore"));
+            io.github.abdurazaaqmohammed.agent.ApkScan.Report scan =
+                    io.github.abdurazaaqmohammed.agent.ApkScan.scan(patched);
+            assertNotNull(scan);
+            assertTrue("the patched file is still a readable APK", scan.bytes > 0);
+        } finally {
+            copy.delete();
+        }
+    }
+
+    private static java.util.Map<String, Long> crcs(File apk) throws Exception {
+        java.util.Map<String, Long> out = new java.util.HashMap<>();
+        try (java.util.zip.ZipFile zip = new java.util.zip.ZipFile(apk)) {
+            java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                java.util.zip.ZipEntry entry = entries.nextElement();
+                out.put(entry.getName(), entry.getCrc());
+            }
+        }
+        return out;
+    }
+
+    @Test
+    public void patchingNeedsAConsentSwitch() {
+        assertTrue(ToolConsent.needsConsent("mp_host_arsc_set_string"));
     }
 }

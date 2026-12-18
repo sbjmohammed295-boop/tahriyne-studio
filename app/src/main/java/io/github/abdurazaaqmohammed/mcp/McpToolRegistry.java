@@ -276,6 +276,7 @@ public class McpToolRegistry {
             case "mp_host_decompile_class": return hostTools.decompileClass(args);
             case "mp_host_ci_handoff": return CiHandoff.handoff(ctx.context, args);
             case "mp_host_arsc_list": return arscTools.list(args);
+            case "mp_host_arsc_set_string": return arscTools.setString(args);
             default:
                 return null;
         }
@@ -716,6 +717,15 @@ public class McpToolRegistry {
                         + " this tool does not change the table.",
                 schemaProps(new String[]{"apk"},
                         "apk", "string", "Path to the APK"));
+        put("mp_host_arsc_set_string",
+                "Set one string resource in an APK's resources.arsc, on a copy in the app cache. The"
+                        + " answer lists exactly which zip entries changed and proves the rest kept their CRC,"
+                        + " and it says the copy is unsigned. The original APK is never touched.",
+                schemaProps(new String[]{"apk", "name", "value"},
+                        "apk", "string", "Path to the APK",
+                        "name", "string", "Resource name, e.g. app_name",
+                        "value", "string", "New value",
+                        "type", "string", "Resource type, default string"));
         put("mp_apk_install",
                 "Hand an APK to the Android system installer (a confirmation dialog appears on the phone).",
                 schemaProps(new String[0],
