@@ -78,7 +78,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     private int threadLoadToken;
     private String lineIdentity;
     private int sourceLine;
-    private TextView modelChip, pendingView, councilChip;
+    private TextView modelChip, pendingView, councilChip, webChip;
     private com.google.android.material.chip.Chip voiceChip;
     private final java.util.List<File> pending = new java.util.ArrayList<>();
     private TextView contextCard;
@@ -282,6 +282,20 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, -2);
         chipParams.topMargin = dp(4);
         titles.addView(councilChip, chipParams);
+        webChip = new TextView(themed());
+        webChip.setText("فحص ويب");
+        webChip.setTextSize(12f);
+        webChip.setGravity(Gravity.CENTER);
+        webChip.setMinHeight(dp(32));
+        webChip.setPaddingRelative(dp(10), dp(2), dp(10), dp(2));
+        webChip.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
+        webChip.setBackground(round(themeColor(com.google.android.material.R.attr.colorSurfaceContainerHigh, 0xFF1B212B), 10));
+        webChip.setOnClickListener(v -> startActivity(
+                new android.content.Intent(requireContext(), WebCheckActivity.class)));
+        LinearLayout.LayoutParams webParams = new LinearLayout.LayoutParams(-2, -2);
+        webParams.topMargin = dp(4);
+        webParams.leftMargin = dp(6);
+        titles.addView(webChip, webParams);
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
         header.addView(iconButton(io.github.abdurazaaqmohammed.MPManager.R.drawable.baseline_settings_24, getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_menu_settings), v -> showSettings()));
         header.addView(iconButton(io.github.abdurazaaqmohammed.MPManager.R.drawable.baseline_more_vert_24, getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_more), v -> showMenu(v)));
