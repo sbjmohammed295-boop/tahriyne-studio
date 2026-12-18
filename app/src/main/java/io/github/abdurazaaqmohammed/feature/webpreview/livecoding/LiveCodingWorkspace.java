@@ -43,6 +43,7 @@ import io.github.abdurazaaqmohammed.ui.common.util.DialogUtil;
 import io.github.abdurazaaqmohammed.ui.common.util.PopupMenus;
 import io.github.abdurazaaqmohammed.util.io.SafFile;
 import io.github.abdurazaaqmohammed.util.io.SafFs;
+import io.github.abdurazaaqmohammed.agent.Guard;
 
 /**
  * Top-level orchestrator combining {@link LiveWebPreview}, {@link LiveCodeEditor},
@@ -478,7 +479,7 @@ public final class LiveCodingWorkspace {
         toolbar.setSubtitle(subtitle);
         WebPreviewManager.library(activity).markPreviewed(project.id);
 
-        new Thread(() -> {
+        Guard.thread(null, "التحرير الحيّ", () -> {
             try {
                 File diskRoot = WebPreviewManager.prepareWorkspaceRoot(activity, project);
                 String entryRel = HtmlEntryPointResolver.normalizeRelativePath(project.safeEntryPath());
@@ -549,7 +550,7 @@ public final class LiveCodingWorkspace {
                     }
                 });
             }
-        }).start();
+        });
     }
 
     private void openFileInEditor(String rawRelPath, @Nullable Runnable afterOpened) {
@@ -565,7 +566,7 @@ public final class LiveCodingWorkspace {
         }
         WebProject project = stateManager.getProject();
         File diskRoot = stateManager.getDiskRoot();
-        new Thread(() -> {
+        Guard.thread(null, "التحرير الحيّ", () -> {
             String text = readProjectFileText(project, diskRoot, relPath);
             activity.runOnUiThread(() -> {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
@@ -582,7 +583,7 @@ public final class LiveCodingWorkspace {
                 if (afterOpened != null) afterOpened.run();
                 if (stateManager.isCodeTrackingEnabled()) scheduleCursorTrack();
             });
-        }).start();
+        });
     }
 
     private void closeTabNow(String relPath) {
@@ -598,7 +599,7 @@ public final class LiveCodingWorkspace {
 
     private void createProjectFileAndOpen(String relPath) {
         String template = defaultTemplateForPath(relPath);
-        new Thread(() -> {
+        Guard.thread(null, "التحرير الحيّ", () -> {
             try {
                 syncEngine.createNewProjectFile(relPath, template);
                 activity.runOnUiThread(() -> {
@@ -615,7 +616,7 @@ public final class LiveCodingWorkspace {
                 activity.runOnUiThread(() -> Toast.makeText(
                         activity, R.string.wp_lc_new_file_error, Toast.LENGTH_SHORT).show());
             }
-        }).start();
+        });
     }
 
     private void saveBuffer(String relPath) {
@@ -776,7 +777,7 @@ public final class LiveCodingWorkspace {
             return;
         }
         File diskRoot = stateManager.getDiskRoot();
-        new Thread(() -> {
+        Guard.thread(null, "التحرير الحيّ", () -> {
             ProjectStructureReport report = WebPreviewManager.rescanProject(activity, project);
             if ((report == null || report.allFiles == null || report.allFiles.isEmpty())
                     && diskRoot != null && diskRoot.isDirectory()) {
@@ -803,7 +804,7 @@ public final class LiveCodingWorkspace {
                             .show();
                 }
             });
-        }).start();
+        });
     }
 
     private void showWorkspaceHelp() {

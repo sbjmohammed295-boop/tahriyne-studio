@@ -252,7 +252,7 @@ public class ProjectBrowserActivity extends BaseActivity {
         working.setTextSize(12f);
         searchResults.addView(working);
 
-        new Thread(() -> {
+        Guard.thread(this, "متصفّح المشروع", () -> {
             long started = android.os.SystemClock.elapsedRealtime();
             final java.util.List<io.github.abdurazaaqmohammed.feature.search.DeepSearch.Hit> hits =
                     io.github.abdurazaaqmohammed.feature.search.DeepSearch.searchProject(root, q, MAX_SEARCH_HITS, cancel);
@@ -280,7 +280,7 @@ public class ProjectBrowserActivity extends BaseActivity {
                     searchResults.addView(none);
                 }
             });
-        }, "project-search").start();
+        });
     }
 
     private String relative(File f) {

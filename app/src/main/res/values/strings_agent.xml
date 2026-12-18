@@ -436,7 +436,7 @@ Answer: %4$s</string>
     <string name="scan_need_path">Give me the path to an APK first.</string>
     <string name="scan_nothing_to_extract">Nothing to extract: no React Native bundle and no Flutter libapp.so.</string>
     <string name="scan_extracted">Extracted to %1$s (%2$d bytes)</string>
-    <string name="agent_first_token">first words in %1 ms</string>
+    <string name="agent_first_token">first words in %1$d ms</string>
     <string name="ap_url_hint">Service address (Base URL)</string>
     <string name="ap_save">Save</string>
     <string name="ap_pick_keyed">Paste this provider key, then fetch its models.</string>

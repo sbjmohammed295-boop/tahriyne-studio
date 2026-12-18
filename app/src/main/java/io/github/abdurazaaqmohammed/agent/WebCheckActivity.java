@@ -119,14 +119,14 @@ public class WebCheckActivity extends AppCompatActivity {
     private void run(String target) {
         check.setEnabled(false);
         report.setText("يفحص " + target + " …");
-        new Thread(() -> {
+        Guard.thread(this, "فحص الصفحة", () -> {
             WebCheck.Report result = WebCheck.fetch(target);
             String text = String.join("\n", WebCheck.lines(result));
             runOnUiThread(() -> {
                 report.setText(text);
                 check.setEnabled(true);
             });
-        }, "webcheck").start();
+        });
     }
 
     private int dp(int value) {

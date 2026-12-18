@@ -51,6 +51,7 @@ import io.github.abdurazaaqmohammed.feature.webpreview.model.WebProjectType;
 import io.github.abdurazaaqmohammed.ui.common.base.BaseActivity;
 import io.github.abdurazaaqmohammed.ui.editor.EditorLongPressHints;
 import io.github.abdurazaaqmohammed.ui.editor.FilePickerDialog;
+import io.github.abdurazaaqmohammed.agent.Guard;
 
 /**
  * Dedicated Web Preview Studio landing activity inside MP Manager's Tools ecosystem.
@@ -76,34 +77,34 @@ public class WebPreviewStudioActivity extends BaseActivity {
             new ActivityResultContracts.OpenDocumentTree(),
             uri -> {
                 if (uri == null) return;
-                new Thread(() -> {
+                Guard.thread(this, "استوديو المعاينة", () -> {
                     WebProject project = WebProjectImporter.buildFromSafTree(this, uri);
                     runOnUiThread(() -> handleImportedProject(project));
-                }).start();
+                });
             });
 
     private final ActivityResultLauncher<String[]> safHtmlLauncher = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(),
             uri -> {
                 if (uri == null) return;
-                new Thread(() -> {
+                Guard.thread(this, "استوديو المعاينة", () -> {
                     File staged = WebProjectImporter.resolveOrCopyUriToCache(this, uri, "index.html");
                     WebProject project = staged != null ? WebProjectImporter.buildFromLocalTarget(staged) : null;
                     runOnUiThread(() -> handleImportedProject(project));
-                }).start();
+                });
             });
 
     private final ActivityResultLauncher<String[]> safZipLauncher = registerForActivityResult(
             new ActivityResultContracts.OpenDocument(),
             uri -> {
                 if (uri == null) return;
-                new Thread(() -> {
+                Guard.thread(this, "استوديو المعاينة", () -> {
                     File staged = WebProjectImporter.resolveOrCopyUriToCache(this, uri, "project.zip");
                     runOnUiThread(() -> {
                         if (staged != null) importArchiveFile(staged);
                         else Toast.makeText(this, R.string.wp_corrupt_archive, Toast.LENGTH_SHORT).show();
                     });
-                }).start();
+                });
             });
 
     @Override
@@ -215,10 +216,10 @@ public class WebPreviewStudioActivity extends BaseActivity {
                 Toast.makeText(this, R.string.wp_unsupported_project_error, Toast.LENGTH_SHORT).show();
                 return;
             }
-            new Thread(() -> {
+            Guard.thread(this, "استوديو المعاينة", () -> {
                 WebProject p = WebProjectImporter.buildFromLocalTarget(f);
                 runOnUiThread(() -> handleImportedProject(p));
-            }).start();
+            });
         });
         picker.show();
     }
@@ -252,10 +253,10 @@ public class WebPreviewStudioActivity extends BaseActivity {
         picker.setDialogSelectionListener(files -> {
             if (files == null || files.length == 0 || files[0] == null) return;
             File dir = new File(files[0]);
-            new Thread(() -> {
+            Guard.thread(this, "استوديو المعاينة", () -> {
                 WebProject p = WebProjectImporter.buildFromLocalTarget(dir);
                 runOnUiThread(() -> handleImportedProject(p));
-            }).start();
+            });
         });
         picker.show();
     }
@@ -281,7 +282,7 @@ public class WebPreviewStudioActivity extends BaseActivity {
 
     private void importArchiveFile(File zipFile) {
         Toast.makeText(this, R.string.wp_archive_inspecting, Toast.LENGTH_SHORT).show();
-        new Thread(() -> {
+        Guard.thread(this, "استوديو المعاينة", () -> {
             ArchiveProjectAnalyzer.ArchiveInspectionResult result = ArchiveProjectAnalyzer.inspect(zipFile);
             runOnUiThread(() -> {
                 if (isFinishing() || isDestroyed()) return;
@@ -311,7 +312,7 @@ public class WebPreviewStudioActivity extends BaseActivity {
                     finishArchiveSubProjectImport(zipFile, result.subProjects.get(0));
                 }
             });
-        }).start();
+        });
     }
 
     private void finishArchiveSubProjectImport(File zipFile, ArchiveProjectAnalyzer.ArchiveSubProject sub) {
@@ -360,7 +361,7 @@ public class WebPreviewStudioActivity extends BaseActivity {
                     library.setEntryPoint(project.id, entry);
                     refreshLibraryLists();
                 });
-                case 6 -> new Thread(() -> {
+                case 6 -> Guard.thread(this, "استوديو المعاينة", () -> {
                     ProjectStructureReport report = WebPreviewManager.rescanProject(this, project);
                     runOnUiThread(() -> {
                         refreshLibraryLists();
@@ -369,15 +370,15 @@ public class WebPreviewStudioActivity extends BaseActivity {
                             WebPreviewManager.launchTool(this, WebPreviewManager.ToolTarget.PROJECT_PREVIEW, project);
                         });
                     });
-                }).start();
-                case 7 -> new Thread(() -> {
+                });
+                case 7 -> Guard.thread(this, "استوديو المعاينة", () -> {
                     ProjectStructureReport report = WebPreviewManager.rescanProject(this, project);
                     runOnUiThread(() -> {
                         refreshLibraryLists();
                         Toast.makeText(this, getString(R.string.wp_rescan_done,
                                 WebPreviewUiHelper.statusLabel(this, report.status)), Toast.LENGTH_SHORT).show();
                     });
-                }).start();
+                });
                 case 8 -> WebPreviewUiHelper.showRenameDialog(this, project, this::refreshLibraryLists);
                 case 9 -> {
                     library.remove(project.id);

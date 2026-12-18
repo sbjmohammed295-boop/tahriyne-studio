@@ -203,7 +203,7 @@ public class ProjectToolsActivity extends BaseActivity {
         if (!ready()) return;
         clear();
         status.setText(R.string.tools_working);
-        new Thread(() -> {
+        Guard.thread(this, "أدوات المشروع", () -> {
             List<File> files = new ArrayList<>();
             walk(project, files);
             int java = 0, smali = 0, xml = 0, png = 0, dex = 0;
@@ -236,7 +236,7 @@ public class ProjectToolsActivity extends BaseActivity {
                 head(getString(R.string.tools_stats));
                 note(out);
             });
-        }).start();
+        });
     }
 
     private void findUsages() {
@@ -248,7 +248,7 @@ public class ProjectToolsActivity extends BaseActivity {
         }
         clear();
         status.setText(R.string.tools_working);
-        new Thread(() -> {
+        Guard.thread(this, "أدوات المشروع", () -> {
             List<File> files = new ArrayList<>();
             walk(project, files);
             final List<String[]> hits = new ArrayList<>();
@@ -273,7 +273,7 @@ public class ProjectToolsActivity extends BaseActivity {
                 if (hits.isEmpty()) note(getString(R.string.tools_no_hits));
                 for (String[] h : hits) hitRow(h[0], Integer.parseInt(h[1]), h[2]);
             });
-        }).start();
+        });
     }
 
     private void goToDefinition() {
@@ -285,7 +285,7 @@ public class ProjectToolsActivity extends BaseActivity {
         }
         clear();
         status.setText(R.string.tools_working);
-        new Thread(() -> {
+        Guard.thread(this, "أدوات المشروع", () -> {
             List<File> files = new ArrayList<>();
             walk(project, files);
             final List<String[]> hits = new ArrayList<>();
@@ -312,7 +312,7 @@ public class ProjectToolsActivity extends BaseActivity {
                 if (hits.isEmpty()) note(getString(R.string.tools_no_def));
                 for (String[] h : hits) hitRow(h[0], Integer.parseInt(h[1]), h[2]);
             });
-        }).start();
+        });
     }
 
     private void outline() {
@@ -324,7 +324,7 @@ public class ProjectToolsActivity extends BaseActivity {
         }
         clear();
         final File f = new File(open);
-        new Thread(() -> {
+        Guard.thread(this, "أدوات المشروع", () -> {
             String text = read(f);
             if (text == null) {
                 runOnUiThread(() -> status.setText(R.string.tools_read_failed));
@@ -352,7 +352,7 @@ public class ProjectToolsActivity extends BaseActivity {
                 if (items.isEmpty()) note(getString(R.string.tools_no_outline));
                 for (String[] it : items) hitRow(f.getPath(), Integer.parseInt(it[0]), it[1]);
             });
-        }).start();
+        });
     }
 
     private void diff() {
@@ -364,7 +364,7 @@ public class ProjectToolsActivity extends BaseActivity {
         clear();
         final File f = new File(open);
         final File bak = new File(open + ".bak");
-        new Thread(() -> {
+        Guard.thread(this, "أدوات المشروع", () -> {
             String now = read(f);
             String before = bak.isFile() ? read(bak) : null;
             runOnUiThread(() -> {
@@ -376,14 +376,14 @@ public class ProjectToolsActivity extends BaseActivity {
                 String d = lineDiff(before, now == null ? "" : now);
                 note(d);
             });
-        }).start();
+        });
     }
 
     private void obfuscation() {
         if (!ready()) return;
         clear();
         status.setText(R.string.tools_working);
-        new Thread(() -> {
+        Guard.thread(this, "أدوات المشروع", () -> {
             List<File> files = new ArrayList<>();
             walk(project, files);
             int classes = 0, shortNames = 0, encryptedCandidates = 0;
@@ -435,14 +435,14 @@ public class ProjectToolsActivity extends BaseActivity {
                 }
                 note(getString(R.string.tools_obf_note));
             });
-        }).start();
+        });
     }
 
     private void updateGate() {
         if (!ready()) return;
         clear();
         status.setText(R.string.tools_working);
-        new Thread(() -> {
+        Guard.thread(this, "أدوات المشروع", () -> {
             List<File> files = new ArrayList<>();
             walk(project, files);
             final List<String> hits = new ArrayList<>();
@@ -472,7 +472,7 @@ public class ProjectToolsActivity extends BaseActivity {
                 for (String h : hits) note(h);
                 note(getString(R.string.tools_gate_scope));
             });
-        }).start();
+        });
     }
 
     /** Renames a class or string inside the project copy: preview first, backups kept, undo available. */
@@ -505,7 +505,7 @@ public class ProjectToolsActivity extends BaseActivity {
     private void previewRename(final String from, final String to) {
         clear();
         status.setText(R.string.tools_working);
-        new Thread(() -> {
+        Guard.thread(this, "أدوات المشروع", () -> {
             List<File> files = new ArrayList<>();
             walk(project, files);
             final List<File> affected = new ArrayList<>();
@@ -536,12 +536,12 @@ public class ProjectToolsActivity extends BaseActivity {
                 // not a second question. Every file it writes is backed up first.
                 applyRename(affected, from, to);
             });
-        }).start();
+        });
     }
 
     private void applyRename(final List<File> affected, final String from, final String to) {
         status.setText(R.string.tools_working);
-        new Thread(() -> {
+        Guard.thread(this, "أدوات المشروع", () -> {
             int changed = 0;
             Pattern word = Pattern.compile("\\b" + Pattern.quote(from) + "\\b");
             for (File f : affected) {
@@ -564,13 +564,13 @@ public class ProjectToolsActivity extends BaseActivity {
                 note(getString(R.string.tools_rename_done, n));
                 note(getString(R.string.tools_rename_undo_hint));
             });
-        }).start();
+        });
     }
 
     private void undoRename() {
         if (!ready()) return;
         status.setText(R.string.tools_working);
-        new Thread(() -> {
+        Guard.thread(this, "أدوات المشروع", () -> {
             List<File> files = new ArrayList<>();
             walk(project, files);
             int restored = 0;
@@ -588,7 +588,7 @@ public class ProjectToolsActivity extends BaseActivity {
                 status.setText(getString(R.string.tools_undo_done, n));
                 note(getString(R.string.tools_undo_done, n));
             });
-        }).start();
+        });
     }
 
     private static boolean backup(File f) {

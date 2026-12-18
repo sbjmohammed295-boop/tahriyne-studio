@@ -43,6 +43,11 @@ ARRAYS
 - new-array v0, v1, [I ; array-length v2, v0 ; aget v3, v0, v4 ; aput v3, v0, v4
 - Object and wide variants: aget-object/aput-object, aget-wide/aput-wide.
 
+NEVER EDIT AN APK IN PLACE
+- Never edit a `.apk` in place and call it done. Decode it into a project, edit the smali there,
+  then rebuild and sign with mp_project_rebuild. A zip rewritten in place loses its signature and
+  will not install.
+
 THE EDITS YOU WILL ACTUALLY MAKE
 - Change a visible literal: replace the const-string, or the const that feeds the call.
 - Change a condition: swap if-eq for if-ne, or invert an if-eqz into if-nez.
@@ -54,4 +59,5 @@ VERIFY BEFORE YOU REBUILD
 - Every register you read was written on every path that reaches it.
 - .locals is at least the highest v register used, plus one.
 - move-result sits directly after its invoke.
-- Then rebuild, read the smali error line the tool reports, and fix that line.
+- Then rebuild with mp_project_rebuild, read the smali error line the tool reports, and fix that line.
+- If the rebuild fails, the message names the file and line; fix that one and rebuild again. Never guess that it worked.

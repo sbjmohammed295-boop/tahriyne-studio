@@ -3112,7 +3112,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         t = t.replaceAll("(?is)<\\|\\s*(tool_call|tool_response|assistant|user)\\s*\\|>", "");
         // Model meta text: its own safety reminders and policy lines are not an answer.
         t = t.replaceAll("(?im)^.*\\b(as an ai|safety|policy|policies|guidelines|reminder)\\b.*$", "");
-        t = t.replaceAll("(?s)\\s*\\([^)]*[A-Za-z]{3,}[^)]*)\\)[ \\s]*$", "");
+        t = t.replaceAll("(?s)\\s*\\([^)]*[A-Za-z]{3,}[^)]*\\)[ \\s]*$", "");
         t = t.replaceAll("(?m)^\\s*\\[[^]]*[A-Za-z]{3,}[^]]*\\]\\s*$", "");
         return t.trim();
     }

@@ -39,6 +39,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import io.github.abdurazaaqmohammed.agent.Guard;
 
 /**
  * Manages the native I/O daemon (libmpio.so) across Root, Shizuku (shell uid 2000),
@@ -637,15 +638,13 @@ public final class NativeRootManager {
     }
 
     private static void feedStdinAsync(Process process, byte[] payload) {
-        Thread writer = new Thread(() -> {
+        Thread writer = Guard.thread(null, "صلاحية الجذر", () -> {
             try (OutputStream os = process.getOutputStream()) {
                 if (payload != null && payload.length > 0) os.write(payload);
                 os.flush();
             } catch (Throwable ignored) {
             }
-        }, "mpio-stdin");
-        writer.setDaemon(true);
-        writer.start();
+        });
     }
 
     private static File writePaths(Context context, List<String> paths) throws IOException {
@@ -674,7 +673,7 @@ public final class NativeRootManager {
                     + " scan --list " + ShellQuote.escapeShellArg(list.getPath());
             process = new ProcessBuilder(RootManager.suCommandForFs(context, cmd)).redirectErrorStream(true).start();
             Process running = process;
-            watcher = new Thread(() -> {
+            watcher = Guard.thread(null, "صلاحية الجذر", () -> {
                 long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeoutMs);
                 boolean paused = false;
                 while (!finished.get() && NativeProcess.isAlive(running)) {
@@ -690,9 +689,7 @@ public final class NativeRootManager {
                     }
                     try { Thread.sleep(100); } catch (InterruptedException e) { return; }
                 }
-            }, "mpio-scan-control");
-            watcher.setDaemon(true);
-            watcher.start();
+            });
             NativeScanResult result = new NativeScanResult(paths.size());
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;

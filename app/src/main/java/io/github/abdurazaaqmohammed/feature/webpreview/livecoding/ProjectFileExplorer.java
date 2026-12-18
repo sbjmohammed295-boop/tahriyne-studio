@@ -41,6 +41,7 @@ import io.github.abdurazaaqmohammed.feature.webpreview.detector.HtmlEntryPointRe
 import io.github.abdurazaaqmohammed.feature.webpreview.engine.WebViewEngine;
 import io.github.abdurazaaqmohammed.feature.webpreview.model.WebProject;
 import io.github.abdurazaaqmohammed.feature.webpreview.model.WebProjectType;
+import io.github.abdurazaaqmohammed.agent.Guard;
 
 /**
  * Project-scoped hierarchical file explorer panel inside Live Reload.
@@ -142,7 +143,7 @@ public final class ProjectFileExplorer {
             rebuildVisibleRows();
             return;
         }
-        new Thread(() -> {
+        Guard.thread(null, "ملفّات المشروع", () -> {
             List<String> files = WebPreviewManager.listProjectFiles(activity, project);
             List<String> scoped = filterToActiveWebProject(project, files);
             activity.runOnUiThread(() -> {
@@ -155,7 +156,7 @@ public final class ProjectFileExplorer {
                 }
                 rebuildVisibleRows();
             });
-        }).start();
+        });
     }
 
     public List<String> getProjectFilesSnapshot() {

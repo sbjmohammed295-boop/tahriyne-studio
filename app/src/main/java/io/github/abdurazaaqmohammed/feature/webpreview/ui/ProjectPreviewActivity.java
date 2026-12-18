@@ -43,6 +43,7 @@ import io.github.abdurazaaqmohammed.feature.webpreview.ui.icons.AnimatedBadgeVie
 import io.github.abdurazaaqmohammed.ui.common.base.BaseActivity;
 import io.github.abdurazaaqmohammed.ui.common.util.PopupMenus;
 import io.github.abdurazaaqmohammed.ui.editor.EditorLongPressHints;
+import io.github.abdurazaaqmohammed.agent.Guard;
 
 /**
  * Tool D: Project Preview — dedicated multi-page project previewer with an integrated
@@ -199,14 +200,14 @@ public class ProjectPreviewActivity extends BaseActivity {
 
         findViewById(R.id.pp_btn_inspect).setOnClickListener(v -> {
             if (currentProject == null) return;
-            new Thread(() -> {
+            Guard.thread(this, "معاينة المشروع", () -> {
                 ProjectStructureReport report = WebPreviewManager.rescanProject(this, currentProject);
                 runOnUiThread(() -> WebPreviewUiHelper.showProjectStructureDialog(this, report, entry -> {
                     WebPreviewManager.library(this).setEntryPoint(currentProject.id, entry);
                     currentProject.entryPointRelativePath = entry;
                     engine.loadEntry(entry);
                 }));
-            }).start();
+            });
         });
 
         emptyState.setOnClickListener(v ->
@@ -277,7 +278,7 @@ public class ProjectPreviewActivity extends BaseActivity {
         toolbar.setSubtitle(project.displayName);
         WebPreviewManager.library(this).markPreviewed(project.id);
 
-        new Thread(() -> {
+        Guard.thread(this, "معاينة المشروع", () -> {
             try {
                 File root = WebPreviewManager.prepareWorkspaceRoot(this, project);
                 List<String> files = WebPreviewManager.listProjectFiles(this, project);
@@ -297,7 +298,7 @@ public class ProjectPreviewActivity extends BaseActivity {
             } catch (Exception e) {
                 runOnUiThread(() -> Toast.makeText(this, e.getMessage(), Toast.LENGTH_LONG).show());
             }
-        }).start();
+        });
     }
 
     private void toggleEruda() {

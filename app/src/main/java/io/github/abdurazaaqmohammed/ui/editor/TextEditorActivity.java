@@ -85,6 +85,7 @@ import io.github.codehasan.colorpicker.extensions.Extensions;
 import modder.hub.dexeditor.views.FastScrollerRecyclerView;
 import io.github.abdurazaaqmohammed.util.misc.AppExecutors;
 import io.github.abdurazaaqmohammed.util.misc.TextFileEncoding;
+import io.github.abdurazaaqmohammed.agent.Guard;
 
 public class TextEditorActivity extends BaseActivity implements UnifiedEditorFragment.EditorCallback, io.github.abdurazaaqmohammed.agent.AssistantContext.Navigation {
 
@@ -2248,7 +2249,7 @@ public class TextEditorActivity extends BaseActivity implements UnifiedEditorFra
             btnWebPreview.setVisibility(loaded && hasUriFallback ? View.VISIBLE : View.GONE);
             return;
         }
-        new Thread(() -> {
+        Guard.thread(this, "المحرّر", () -> {
             boolean eligible = GlobalEditorPreviewHelper.isTabPreviewEligibleSync(
                     effectiveName,
                     targetFile,
@@ -2263,7 +2264,7 @@ public class TextEditorActivity extends BaseActivity implements UnifiedEditorFra
                 if (previewCheckToken != token || getCurrentTab() != tab) return;
                 btnWebPreview.setVisibility(eligible ? View.VISIBLE : View.GONE);
             });
-        }, "web-preview-eye-check").start();
+        });
     }
 
     private void previewCurrentHtmlTab() {
@@ -2303,7 +2304,7 @@ public class TextEditorActivity extends BaseActivity implements UnifiedEditorFra
         final String zipEntry = tab.zipEntryPath;
         final boolean archiveEdited = tab.pendingArchiveUpdate || tab.modified;
 
-        new Thread(() -> {
+        Guard.thread(this, "المحرّر", () -> {
             GlobalEditorPreviewHelper.PreviewLaunchSpec spec =
                     GlobalEditorPreviewHelper.resolveLaunchSpec(
                             this,
@@ -2322,6 +2323,6 @@ public class TextEditorActivity extends BaseActivity implements UnifiedEditorFra
                 }
                 GlobalEditorPreviewHelper.launchPreview(this, spec);
             });
-        }, "web-preview-eye-launch").start();
+        });
     }
 }
