@@ -375,7 +375,8 @@ public class AgentSettingsActivity extends BaseActivity implements AssistantCont
         String key = saved != null ? saved.key : "";
         AgentStore.prefs(this).edit()
                 .putString(AgentStore.P_URL, url)
-                .putString(AgentStore.P_KEY, key).apply();
+                .apply();
+                AgentStore.setKey(this, key);
         keyField.setText(key);
         String model = saved != null && !saved.model.isEmpty() ? saved.model : chosen.defaultModel;
         if (!model.isEmpty()) {
@@ -433,8 +434,9 @@ public class AgentSettingsActivity extends BaseActivity implements AssistantCont
                     String typedModel = modelField.getText().toString().trim();
                     AgentStore.prefs(this).edit()
                             .putString(AgentStore.P_URL, fixed)
-                            .putString(AgentStore.P_KEY, apiKey.getText().toString().trim())
-                            .putString(AgentStore.P_MODEL, typedModel).apply();
+                            .putString(AgentStore.P_MODEL, typedModel)
+                            .apply();
+                    AgentStore.setKey(this, apiKey.getText().toString().trim());
                     if (!typedModel.isEmpty()) {
                         boolean have = false;
                         for (AgentStore.Entry e : models) if (e.id.equals(typedModel)) have = true;
@@ -462,7 +464,8 @@ public class AgentSettingsActivity extends BaseActivity implements AssistantCont
         String url = AgentClient.normalizeBaseUrl(AgentStore.prefs(this).getString(AgentStore.P_URL, ""));
         AgentStore.prefs(this).edit()
                 .putString(AgentStore.P_URL, url)
-                .putString(AgentStore.P_KEY, AgentStore.normalizeKey(keyField.getText().toString())).apply();
+                .apply();
+                AgentStore.setKey(this, AgentStore.normalizeKey(keyField.getText().toString()));
         rememberCurrentProvider();
     }
 

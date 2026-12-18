@@ -32,6 +32,7 @@
     <string name="agent_decompile_pick">Decompile a dex or APK</string>
     <string name="agent_no_project">No decompiled project yet. Use Menu &gt; Decompile a dex or APK, or ask me to decompile one.</string>
     <string name="agent_working">Working...</string>
+    <string name="agent_keyless_text_only">وضع النص فقط: هذا المزوّد بلا مفتاح، فلا تُرسل إليه ملفات ولا صور ولا سجلّ المحادثة.</string>
 
     <string name="agent_floating_menu_open">Open assistant</string>
     <string name="agent_floating_menu_hide">Hide floating button</string>

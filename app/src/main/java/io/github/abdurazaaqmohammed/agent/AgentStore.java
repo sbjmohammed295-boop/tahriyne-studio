@@ -35,6 +35,35 @@ public final class AgentStore {
     private AgentStore() {
     }
 
+    /** The saved API key, decrypted. Empty when there is none. */
+    public static String key(Context c) {
+        String stored = prefs(c).getString(P_KEY, "");
+        if (stored == null || stored.isEmpty()) return "";
+        String plain = AgentKeys.decrypt(c, stored);
+        if (plain == null) return "";
+        if (!AgentKeys.isEncrypted(stored) && !plain.isEmpty()) {
+            // A key from an older build: keep it working and store it encrypted from now on.
+            setKey(c, plain);
+        }
+        return plain;
+    }
+
+    /** Saves a key encrypted with the Keystore, falling back to what it was given. */
+    public static void setKey(Context c, String key) {
+        String clean = normalizeKey(key);
+        if (clean.isEmpty()) {
+            prefs(c).edit().putString(P_KEY, "").apply();
+            return;
+        }
+        String encrypted = AgentKeys.encrypt(c, clean);
+        prefs(c).edit().putString(P_KEY, encrypted == null ? clean : encrypted).apply();
+    }
+
+    /** Whether the saved key is stored encrypted, for the settings screen to say so honestly. */
+    public static boolean keyEncrypted(Context c) {
+        return AgentKeys.isEncrypted(prefs(c).getString(P_KEY, ""));
+    }
+
     /** The starting content for the about-me section; he can edit or replace any line of it. */
     public static final String DEFAULT_PROFILE =
             "- Name: Mohammed (محمد).\n"
@@ -99,7 +128,7 @@ public final class AgentStore {
         migrateModelOnce(c);
         SharedPreferences p = prefs(c);
         String url = p.getString(P_URL, "");
-        String key = p.getString(P_KEY, "");
+        String key = key(c);
         String model = p.getString(P_MODEL, "");
         if (url == null || url.isEmpty()) {
             ProviderCatalog.Provider free = ProviderCatalog.defaultFree();
@@ -116,7 +145,7 @@ public final class AgentStore {
     public static AgentClient clientFor(Context c, String modelId) {
         SharedPreferences p = prefs(c);
         String url = p.getString(P_URL, "");
-        String key = p.getString(P_KEY, "");
+        String key = key(c);
         if (url == null || url.isEmpty()) {
             ProviderCatalog.Provider free = ProviderCatalog.defaultFree();
             return new AgentClient(free.baseUrl, "", modelId == null || modelId.isEmpty() ? free.defaultModel : modelId);

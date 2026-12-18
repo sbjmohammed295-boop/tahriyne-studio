@@ -326,7 +326,7 @@ public class EditPlanActivity extends BaseActivity {
         android.content.SharedPreferences sp = androidx.preference.PreferenceManager.getDefaultSharedPreferences(this);
         String url = sp.getString(AgentStore.P_URL, "");
         String model = sp.getString(AgentStore.P_MODEL, "");
-        String key = sp.getString(AgentStore.P_KEY, "");
+        String key = AgentStore.key(this);
         if (url.isEmpty() || model.isEmpty()) {
             return getString(R.string.edit_app_no_model);
         }
