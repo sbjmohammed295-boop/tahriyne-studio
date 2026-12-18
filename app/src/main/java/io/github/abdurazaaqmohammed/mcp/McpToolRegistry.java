@@ -21,6 +21,7 @@ public class McpToolRegistry {
     private final McpApkTools apkTools;
     private final McpNativeTools nativeTools;
     private final McpProjectTools projectTools;
+    private final McpHostTools hostTools;
 
     public McpToolRegistry(McpToolContext ctx) {
         this.ctx = ctx;
@@ -29,6 +30,7 @@ public class McpToolRegistry {
         this.apkTools = new McpApkTools(ctx);
         this.nativeTools = new McpNativeTools(ctx);
         this.projectTools = new McpProjectTools(ctx);
+        this.hostTools = new McpHostTools(ctx);
     }
 
     public JsonArray listTools() {
@@ -267,6 +269,9 @@ public class McpToolRegistry {
             case "mp_apk_native_control_flow": return nativeTools.controlFlow(args);
             case "mp_apk_native_patch_string": return nativeTools.patchString(args);
             case "mp_apk_native_patch_bytes": return nativeTools.patchBytes(args);
+            // ---------------- host build layer ----------------
+            case "mp_host_rebuild": return hostTools.rebuild(args);
+            case "mp_host_decompile_class": return hostTools.decompileClass(args);
             default:
                 return null;
         }
@@ -683,6 +688,18 @@ public class McpToolRegistry {
                         "dump_dir", "string", "Dump folder (default: newest dump of the APK's package)",
                         "output_dir", "string", "Folder for the rebuilt APK (default: next to the original APK)",
                         "sign", "boolean", "Sign the rebuilt APK with the configured key (default true)"));
+        put("mp_host_rebuild",
+                "Build and sign a decoded project on a copy in the app cache, with the same pipeline the"
+                        + " decompile screen uses, and report the artifact by its own sha256 and signer certificate."
+                        + " The original project folder is never touched.",
+                schemaProps(new String[]{"project"},
+                        "project", "string", "Decoded project folder (the one the decompile step produced)"));
+        put("mp_host_decompile_class",
+                "Java source for one class (or up to five when no name is given), through jadx, from a"
+                        + " decoded project's dex files.",
+                schemaProps(new String[]{"project"},
+                        "project", "string", "Decoded project folder",
+                        "class", "string", "Fully qualified or short class name, e.g. com.example.Main"));
         put("mp_apk_install",
                 "Hand an APK to the Android system installer (a confirmation dialog appears on the phone).",
                 schemaProps(new String[0],
