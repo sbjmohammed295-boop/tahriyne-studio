@@ -104,6 +104,7 @@ public final class AgentClient {
     /** Sends one short message to the given model; returns null when it works, else the error text. */
     public String test(String modelId) {
         try {
+            checkModelBeforeSending();
             JsonArray m = new JsonArray();
             JsonObject u = new JsonObject();
             u.addProperty("role", "user");
@@ -190,6 +191,30 @@ public final class AgentClient {
         }
     }
 
+    /** True when this client talks to the documented OpenCode chat-completions route. */
+    private boolean isOpenCode() {
+        return baseUrl != null && baseUrl.contains("opencode.ai");
+    }
+
+    /**
+     * Refuses to send a request that cannot work: no model id, or an OpenCode model that the
+     * documented chat-completions route does not serve. Nothing is sent in either case.
+     */
+    private void checkModelBeforeSending() throws Exception {
+        if (ProviderCatalog.isLegacyOpenCodeUrl(baseUrl)) {
+            throw new Exception("That OpenCode address is the old one. The documented route is "
+                    + ProviderCatalog.OPENCODE_BASE + "; update the provider in the agent settings."
+                    + " Nothing was sent.");
+        }
+        if (model.isEmpty()) {
+            throw new Exception("No model is selected. Pick one in the agent settings before sending;"
+                    + " Studio will not send a request with an empty model id.");
+        }
+        if (isOpenCode() && !ProviderCatalog.isOpenCodeChatModel(model)) {
+            throw new Exception(ProviderCatalog.openCodeRefusal(model));
+        }
+    }
+
     public JsonObject chat(JsonArray messages, JsonArray tools) throws Exception {
         return chat(messages, tools, 180000);
     }
@@ -209,6 +234,7 @@ public final class AgentClient {
     }
 
     public JsonObject chat(JsonArray messages, JsonArray tools, int readTimeoutMs) throws Exception {
+        checkModelBeforeSending();
         try {
             return send(messages, tools, readTimeoutMs, model);
         } catch (HttpError first) {
@@ -390,6 +416,7 @@ public final class AgentClient {
      * returned message is the assembled one, so the tool loop does not care which mode ran.
      */
     public JsonObject chatStream(JsonArray messages, JsonArray tools, int readTimeoutMs, SseStream.Listener listener) throws Exception {
+        checkModelBeforeSending();
         if (AnthropicAdapter.isAnthropic(baseUrl)) {
             // Its stream speaks different event names; one whole answer beats a broken stream.
             return sendAnthropic(messages, tools, readTimeoutMs, model);

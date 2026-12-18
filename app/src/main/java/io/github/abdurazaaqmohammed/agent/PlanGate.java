@@ -39,6 +39,11 @@ public final class PlanGate {
     private PlanGate() {
     }
 
+    /** True when this tool changes something, and therefore could sidestep a waiting approval. */
+    public static boolean isMutating(String tool) {
+        return tool != null && MUTATING.contains(tool);
+    }
+
     /**
      * Records the plan as given. Nothing is refused here any more: the plan is a note to himself
      * and a line in the activity log, so a one-line plan, a plan with no path, or a plan written in

@@ -10,6 +10,72 @@ import java.util.List;
  */
 public final class ProviderCatalog {
 
+    /** The documented chat-completions base. Other OpenCode routes are not what Studio speaks. */
+    public static final String OPENCODE_BASE = "https://opencode.ai/inference/openai/v1";
+
+    /**
+     * The models the official Zen page lists on the OpenAI-compatible chat-completions endpoint.
+     * Anything else is documented on /responses, /messages or /models/<id>, which Studio does not
+     * speak, so it is refused with that reason instead of being sent and failing obscurely.
+     */
+    private static final String[] OPENCODE_CHAT_MODELS = {
+            "deepseek-v4.1-flash", "deepseek-v4.1-flash-fast", "deepseek-v4.1-flash-ultra-fast",
+            "deepseek-v4-pro", "qwen3.8-max", "qwen3.8-omni-flash", "minimax-m3", "minimax-m2.7",
+            "minimax-m2.5", "glm-5.3", "glm-5.3-flash", "kimi-k2.5", "kimi-k2.6", "kimi-k3",
+            "kimi-k3.1-pro", "mistral-large-4", "amazon-ergo-1.0", "big-pickle"
+    };
+
+    /**
+     * Models the official page ties to the OpenCode client, not to other clients. They are kept out
+     * of the selectable list for that documented reason, not because of how their ids are spelled.
+     */
+    private static final String[] OPENCODE_CLIENT_ONLY = {"tidepool-alpha-free", "iceman-free"};
+
+    /** True when the model id is one the documented chat-completions route serves. */
+    public static boolean isOpenCodeChatModel(String modelId) {
+        if (modelId == null) return false;
+        for (String id : OPENCODE_CHAT_MODELS) if (id.equals(modelId.trim())) return true;
+        return false;
+    }
+
+    /** The models he may select: documented chat-completions models that are not client-only. */
+    public static java.util.List<String> openCodeChatModels() {
+        return java.util.List.of(OPENCODE_CHAT_MODELS);
+    }
+
+    public static boolean isOpenCodeClientOnly(String modelId) {
+        if (modelId == null) return false;
+        for (String id : OPENCODE_CLIENT_ONLY) if (id.equals(modelId.trim())) return true;
+        return false;
+    }
+
+    /** True when a saved setting points at the old OpenCode path, which is not where models live. */
+    public static boolean isLegacyOpenCodeUrl(String baseUrl) {
+        return baseUrl != null && baseUrl.contains("opencode.ai/zen/");
+    }
+
+    /**
+     * What to tell him when an OpenCode model cannot be used from Studio. The free tier is tied to
+     * the OpenCode client by the vendor's own documentation, so it is not promised here.
+     */
+    public static String openCodeRefusal(String modelId) {
+        String id = modelId == null ? "" : modelId.trim();
+        if (id.isEmpty()) {
+            return "OpenCode is billed per request, so Studio will not choose a model for you or send"
+                    + " anything until you select a supported paid model in the agent settings. Pick one of: "
+                    + String.join(", ", OPENCODE_CHAT_MODELS);
+        }
+        if (isOpenCodeClientOnly(id)) {
+            return id + " is listed by opencode.ai/docs/zen as a free model for the OpenCode client,"
+                    + " not for other clients, so Studio does not offer it. Pick one of: "
+                    + String.join(", ", OPENCODE_CHAT_MODELS);
+        }
+        return id + " is served on a different OpenCode API route (responses, messages or models/<id>),"
+                + " which Studio does not speak. Studio speaks chat completions; use one of: "
+                + String.join(", ", OPENCODE_CHAT_MODELS);
+    }
+
+
     public static final class Provider {
         public final String id;
         public final String label;
@@ -63,7 +129,11 @@ public final class ProviderCatalog {
                     "nvidia/nemotron-3-super-120b", "nvidia/nemotron-3.5-bolt"),
             new Provider("deepseek", "DeepSeek", "https://api.deepseek.com/v1", true, false, "deepseek-chat"),
             new Provider("gemini", "Gemini (Google)", "https://generativelanguage.googleapis.com/v1beta/openai", true, false, ""),
-            new Provider("opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", true, false, ""),
+            // Documented OpenAI-compatible chat-completions route (opencode.ai/docs/zen): the old
+            // /zen/v1 path is not where these models are served, and an empty model id never goes out.
+            // No default on purpose: every Zen model is billed per request, so Studio refuses to pick
+            // one for him and refuses to send anything until he selects a supported paid model.
+            new Provider("opencode", "OpenCode Zen (paid, per request)", OPENCODE_BASE, true, false, ""),
             new Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", true, false, ""),
             new Provider("openai", "OpenAI", "https://api.openai.com/v1", true, false, "gpt-4o-mini"),
             new Provider("groq", "Groq", "https://api.groq.com/openai/v1", true, false, ""),

@@ -17,8 +17,8 @@ android {
         minSdk 23
         targetSdk 34
         multiDexEnabled true
-        versionCode 155
-        versionName "3.5.3"
+        versionCode 158
+        versionName "3.5.4"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 

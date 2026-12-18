@@ -179,7 +179,79 @@ public class McpToolRegistry {
         return out;
     }
 
+    /**
+     * Refuses a model's own write to the file an approved change is waiting on.
+     *
+     * <p>Otherwise a write tool could apply the same change before he answers, and the preview he is
+     * looking at would be a story rather than a gate. Scoped to that one file, so unrelated writes,
+     * the editor's own actions and the app's approved write are untouched.</p>
+     */
+    /** Argument names that carry a path. An indirect writer can use any of them. */
+    private static final String[] PATH_ARGS = {"path", "src", "dst", "dest", "output", "source",
+            "target", "file", "zip", "into", "folder"};
+
+    /** Mutating tools that write into the project without naming a path argument at all. */
+    private static final java.util.Set<String> PROJECT_WRITERS = new java.util.HashSet<>(
+            java.util.Arrays.asList("mp_project_rebuild", "mp_project_build", "mp_project_scaffold"));
+
+    private void refuseWriteWhileApprovalWaits(String name, JsonObject args) throws McpJson.McpToolException {
+        if (!io.github.abdurazaaqmohammed.agent.PlanGate.isMutating(name)
+                && !PROJECT_WRITERS.contains(name)) {
+            return;
+        }
+        if (io.github.abdurazaaqmohammed.agent.AssistantApproval.isApplying()) {
+            // The one write the app is making itself passes; anything else does not.
+            String allowed = io.github.abdurazaaqmohammed.agent.AssistantApproval.applyingFile();
+            String content = McpJson.str(args, "content", "");
+            String path = McpJson.str(args, "path", "");
+            String target = path == null ? "" : path.replace('\\', '/');
+            boolean exact = allowed != null
+                    && (target.equals(allowed) || target.endsWith("/" + allowed))
+                    && content != null
+                    && content.equals(io.github.abdurazaaqmohammed.agent.AssistantApproval.applyingContent());
+            if (exact) return;
+            throw new McpJson.McpToolException("Only the approved change is being written right now."
+                    + " No other write is allowed until it finishes.");
+        }
+        String project = io.github.abdurazaaqmohammed.agent.AssistantApproval.editingProject();
+        if (project == null) project = io.github.abdurazaaqmohammed.agent.AssistantProject.dir(ctx.context);
+        if (project == null || project.isEmpty()) return;
+
+        if (PROJECT_WRITERS.contains(name)) {
+            throw new McpJson.McpToolException("A change in this project is going through the review"
+                    + " flow, so " + name + " is not run until he answers. The approved change is applied"
+                    + " by Studio itself.");
+        }
+        for (String key : PATH_ARGS) {
+            String value = McpJson.str(args, key, "");
+            if (value == null || value.isEmpty()) continue;
+            if (!insideProject(project, value.replace('\\', '/'))) continue;
+            String waiting = io.github.abdurazaaqmohammed.agent.AssistantApproval.waitingOnFile();
+            throw new McpJson.McpToolException("A change in this project is going through the review flow."
+                    + (waiting == null ? "" : " " + waiting + " is waiting for his yes.")
+                    + " Nothing may be written from the model until he answers; the approved change is"
+                    + " applied by Studio itself. (" + name + " " + key + ")");
+        }
+    }
+
+    /** True when the target path is inside the project, by canonical path or by relative name. */
+    private static boolean insideProject(String projectDir, String target) {
+        if (target == null || target.isEmpty()) return false;
+        try {
+            java.io.File project = new java.io.File(projectDir).getCanonicalFile();
+            java.io.File resolved = new java.io.File(target).isAbsolute()
+                    ? new java.io.File(target).getCanonicalFile()
+                    : new java.io.File(project, target).getCanonicalFile();
+            String root = project.getPath();
+            String path = resolved.getPath();
+            return path.equals(root) || path.startsWith(root + java.io.File.separator);
+        } catch (Throwable unresolved) {
+            return target.replace('\\', '/').contains(projectDir.replace('\\', '/'));
+        }
+    }
+
     private JsonObject dispatch(String name, JsonObject args) throws McpJson.McpToolException {
+        refuseWriteWhileApprovalWaits(name, args);
         switch (name) {
             // ---------------- files ----------------
             case "mp_file_list_roots": return fileTools.listRoots(args);

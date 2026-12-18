@@ -424,6 +424,13 @@ Answer: %4$s</string>
     <string name="smalimax_edit">Edit</string>
     <string name="smalimax_rebuild">Rebuild</string>
     <string name="smalimax_rebuilding">Rebuilding and signing…</string>
+    <string name="agent_approval_changed">The file changed since the preview, so that change was not applied. Ask again and Studio will show the new preview.</string>
+    <string name="agent_approval_nothing_pending">There is no change waiting for your yes. Tell me what to change and I will show it first.</string>
+    <string name="agent_approval_preview">Studio can make this change: %1$s. Say نعم to apply it.</string>
+    <string name="agent_approval_refused">Studio could not make that change: %1$s</string>
+    <string name="agent_approved_applied">The change you approved was applied by Studio, on the same project. Nothing was re-asked.</string>
+    <string name="agent_approval_stale">The earlier change is too old to apply now. Ask again for the change you want.</string>
+    <string name="agent_approval_other_project">The project open now is not the one that change belonged to, so it was not applied. Say what you want changed here.</string>
     <string name="smalimax_project_gone">The project folder is gone: %1$s. Decompile the APK again, then open Smali Max.</string>
     <string name="smalimax_rebuilt">Built %1$s (%2$d KB)</string>
     <string name="smalimax_rebuild_failed">Rebuild failed: %1$s</string>
