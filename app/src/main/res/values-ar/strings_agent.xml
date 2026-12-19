@@ -2,7 +2,7 @@
 <resources>
     <!-- واجهة المساعد الذكي -->
     <string name="agent_title">المساعد الذكي</string>
-    <string name="agent_model_tap">اضغط لاختيار نموذج</string>
+    <string name="agent_model_tap">اختار موديل</string>
     <string name="agent_send">إرسال</string>
     <string name="agent_message_hint">رسالة</string>
     <string name="agent_attach_file">إرفاق ملف</string>
@@ -506,4 +506,28 @@
     <string name="studio_continue_interrupted_unchanged">كان تبديل كيتكتب فـ%1$s وقتاش تسدّ التطبيق، والملف مازال ما تبدّلش. ما عاودتش درت والو. إلا بغيتي نعاود، قول «نعم» من جديد.</string>
     <string name="studio_continue_interrupted_different">كان تبديل كيتكتب فـ%1$s وقتاش تسدّ التطبيق، والملف دابا فيه شي حاجة أخرى غير اللي توقّعنا. ما عاودتش درت والو، تحقّق منّو.</string>
     <string name="studio_continue_nothing">ما كاين حتى شي حاجة كملناها دابا. قول ليا شنو بغيتي ندير.</string>
+    <string name="studio_selection_project">كنخدم على مشروع %1$s (%2$s، %3$d ملف).</string>
+    <string name="studio_selection_open_file">والملف اللي مفتوح دابا: %1$s.</string>
+    <string name="studio_selection_file_only">ما كاين حتى مشروع مسجّل، ولكن الملف اللي مفتوح دابا: %1$s. منين تفكّك APK ولا تفتح مشروع، نعرفو كامل.</string>
+    <string name="studio_selection_none">ما كاين حتى مشروع ولا ملف مسجّل عندي دابا. فتح ملف ولا فكّك APK ومن بعد سولني، وغادي نعرف شنو كتخدم عليه.</string>
+    <string name="studio_capability_answer">نقدر نقرا ونقلّب فالملفات اللي كتختار. أدوات التطبيق اليدوية كتقدر تبدّل النصوص فالملفات وتبني وتوقّع، ولكن من الدردشة التعديل الوحيد اللي كيتم من بعد موافقتك هو تبديل نص موجود فـstrings.xml. الرفع ما كاينش فهاد النسخة. الوصول لكل الهاتف ولا لبيانات تطبيقات أخرى ما كاينش.</string>
+    <string name="studio_capability_text_only">دابا المزوّد بلا مفتاح: نص فقط، بلا أدوات، بلا قراية ملفات، وبلا تعديل.</string>
+    <string name="studio_selection_picked">عندي الاختيار اللي درتي: %1$s. مسجّل محليًا وقراية فقط؛ أدوات المشروع ما كتخدمش عليه دابا.</string>
+    <string name="studio_selection_revoked">الاختيار اللي كان عندي (%1$s) ما بقاش متاح: الصلاحية تحيّدت ولا الملف تحيّد. عاود ختار الملف من مدير الملفات وأنا نعرفو.</string>
+    <string name="studio_select_file">اختار ملف</string>
+    <string name="studio_select_folder">اختار مجلد</string>
+    <string name="studio_selection_file">سجّلت الاختيار: %1$s (ملف APK، قراية فقط). ما تبعثش لحتى مزوّد، وأدوات المشروع ما كتخدمش عليه دابا؛ إلا بغيتي نخدم عليه، فكّكو ولا انسخو لمشروع.</string>
+    <string name="studio_selection_folder">سجّلت الاختيار: %1$s (مجلد، قراية فقط). ما تبعثش لحتى مزوّد، وأدوات المشروع ما كتخدمش عليه دابا؛ إلا بغيتي نخدم على الملفات ديالو، انسخهم لمشروع.</string>
+    <string name="studio_selection_unreadable">سجّلت الاختيار %1$s ولكن ما قدرتش نقراه: الصلاحية ما تعطاتش ولا المزوّد ما جاوبش. عاود ختارو.</string>
+    <string name="studio_selection_cancelled">ما ختاريتي حتى حاجة.</string>
+    <string name="studio_selection_note">الاختيار تسجّل عندي محليًا، قراية فقط، وما تصيفطش لحتى مزوّد.</string>
+    <string name="studio_ledger_empty">ما كاين حتى إجراء متحقَّق منو مسجّل عند هاد المشروع. اللي كنسجّل هو اللي كيدير التطبيق من بعد موافقتك؛ يمكن تكون درت حوايج بيديك ولا قبل ما يبدا التسجيل، وما عنديش عليهم شي سجل.</string>
+    <string name="studio_ledger_head">هاد اللي مسجّل عندي فعلاً لهاد المشروع، من الجديد للقديم:</string>
+    <string name="studio_ledger_line">- %1$s · %2$s · %3$s</string>
+    <string name="studio_ledger_offered">عرضت تبديل (ما تطبّقش)</string>
+    <string name="studio_ledger_applied">تطبّق تبديل</string>
+    <string name="studio_ledger_failed">محاولة ما نجحاتش</string>
+    <string name="studio_ledger_interrupted">خطوة توقفت</string>
+    <string name="studio_selection_file_plain">سجّلت الاختيار: %1$s (ملف، قراية فقط). ما تبعثش لحتى مزوّد، وأدوات المشروع ما كتخدمش عليه دابا؛ إلا بغيتي نخدم عليه، انسخو لمشروع.</string>
+    <string name="agent_project_up">فوق</string>
 </resources>

@@ -47,10 +47,13 @@
 
     </com.google.android.material.textfield.TextInputLayout>
 
+    <!-- The list stops above this band so the floating assistant, which docks low by
+         default, never sits on a tool card and never takes a card's tap. -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:layout_marginBottom="88dp">
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/tools_grid"
@@ -59,7 +62,7 @@
             android:clipToPadding="false"
             android:paddingStart="10dp"
             android:paddingEnd="10dp"
-            android:paddingBottom="20dp" />
+            android:paddingBottom="24dp" />
 
         <TextView
             android:id="@+id/tools_empty"

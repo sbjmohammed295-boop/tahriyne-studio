@@ -68,6 +68,16 @@ public final class AssistantProject {
                 + (open.isEmpty() ? "" : ". The user has this file open right now: " + open);
     }
 
+    /** "java folder", "smali project" and so on, empty when unknown. */
+    public static String kind(Context c) {
+        return prefs(c).getString(P_KIND, "");
+    }
+
+    /** How many files the project was last seen with. */
+    public static int count(Context c) {
+        return prefs(c).getInt(P_COUNT, 0);
+    }
+
     /** The APK or dex the current project came from, empty when unknown. */
     public static String source(Context c) {
         return prefs(c).getString(P_SOURCE, "");

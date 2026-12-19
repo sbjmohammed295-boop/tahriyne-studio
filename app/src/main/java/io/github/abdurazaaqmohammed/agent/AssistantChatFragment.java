@@ -1449,6 +1449,16 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                     + "Never claim a change was made.";
             messages = java.util.List.of();
         }
+        if (!textOnly) {
+            // The name of what he selected, never the path and never any file content. A keyless
+            // endpoint gets nothing: it is a public endpoint and the selection is his.
+            try {
+                String selected = AssistantSelection.promptLine(requireContext());
+                if (selected != null) prompt = prompt + "\n" + selected;
+            } catch (Throwable ignored) {
+                // A missing record must never cost him a turn.
+            }
+        }
         sys.addProperty("content", prompt);
         response.add(sys);
         for (var message : messages.subList(Math.max(0, messages.size() - 24), messages.size())) {
@@ -2158,11 +2168,15 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         m.getMenu().add(0, 12, 11, getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_watch_start));
         m.getMenu().add(0, 13, 12, getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_profile_title));
         m.getMenu().add(0, 14, 13, getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_tools_title));
-        m.getMenu().add(0, 15, 14, "مجلس النماذج");
+        m.getMenu().add(0, 17, 14, getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_select_file));
+        m.getMenu().add(0, 18, 15, getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_select_folder));
+        m.getMenu().add(0, 15, 16, "مجلس النماذج");
         m.getMenu().add(0, 16, 15, "فحص صفحة ويب");
         m.setOnMenuItemClickListener(i -> {
             switch (i.getItemId()) {
                 case 14: showToolList(); break;
+                case 17: selectionFilePicker.launch(new String[]{"*/*"}); break;
+                case 18: selectionFolderPicker.launch(null); break;
                 case 15: startActivity(new android.content.Intent(requireContext(), CouncilActivity.class)); break;
                 case 16: startActivity(new android.content.Intent(requireContext(), WebCheckActivity.class)); break;
                 case 12: askToWatchScreen(); break;
@@ -2503,6 +2517,13 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.GetContent(), uri -> {
                 if (uri != null) attachUri(uri);
             });
+    /** The explicit read-only selection: a file or a folder he points at, never an attachment. */
+    private final androidx.activity.result.ActivityResultLauncher<String[]> selectionFilePicker =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+                    uri -> recordSelection(uri, false));
+    private final androidx.activity.result.ActivityResultLauncher<android.net.Uri> selectionFolderPicker =
+            registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree(),
+                    uri -> recordSelection(uri, true));
     private final androidx.activity.result.ActivityResultLauncher<String> decompilePicker =
             registerForActivityResult(new androidx.activity.result.contract.ActivityResultContracts.GetContent(), uri -> {
                 if (uri != null) decompilePicked(uri);
@@ -2528,6 +2549,51 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         filePicker.launch(mime);
     }
 
+    /**
+     * Records what he pointed at with the system picker, read-only, and says what it is. Nothing is
+     * attached to a turn and nothing is sent: a selection is a thing the app knows about, not a
+     * file on its way to a provider.
+     */
+    private void recordSelection(android.net.Uri uri, boolean folder) {
+        if (uri == null) {
+            addBubble(getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_selection_cancelled), false);
+            return;
+        }
+        String name = "";
+        try (android.database.Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
+            if (cursor != null) {
+                int index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                if (cursor.moveToFirst() && index >= 0) name = cursor.getString(index);
+            }
+        } catch (RuntimeException ignored) {
+            // A provider that will not answer still leaves the URI, and the name is cosmetic.
+        }
+        if (name == null || name.isEmpty()) {
+            String last = uri.getLastPathSegment();
+            if (last != null) {
+                int cut = Math.max(last.lastIndexOf('/'), last.lastIndexOf(':'));
+                name = cut >= 0 && cut + 1 < last.length() ? last.substring(cut + 1) : last;
+            } else {
+                name = "";
+            }
+        }
+        AssistantSelectionStore.record(requireContext(), uri, name, folder);
+        boolean reachable = AssistantSelectionStore.usable(requireContext()) != null;
+        // The next step has to fit what was picked: a folder's files are copied into a project,
+        // and only an APK is worth suggesting a decompile for.
+        boolean apk = !folder && name != null
+                && name.toLowerCase(java.util.Locale.ROOT).endsWith(".apk");
+        int recorded = folder
+                ? io.github.abdurazaaqmohammed.MPManager.R.string.studio_selection_folder
+                : apk ? io.github.abdurazaaqmohammed.MPManager.R.string.studio_selection_file
+                      : io.github.abdurazaaqmohammed.MPManager.R.string.studio_selection_file_plain;
+        addBubble(getString(reachable
+                        ? recorded
+                        : io.github.abdurazaaqmohammed.MPManager.R.string.studio_selection_unreadable,
+                name), false);
+        recordTurnQuiet("assistant", getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_selection_note));
+    }
+
     private void attachUri(android.net.Uri uri) {
         try {
             String name = "file_" + System.currentTimeMillis();
@@ -2546,6 +2612,9 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                 int n;
                 while (in != null && (n = in.read(buf)) > 0) os.write(buf, 0, n);
             }
+            // An attachment is an attachment: it goes with the next turn. A selection is a different
+            // thing and is only set from the explicit selection pickers, so the two are never
+            // confused for one another.
             pending.add(out);
             updatePending();
         } catch (Exception e) {
@@ -3266,6 +3335,26 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         // "What are you doing?" is answered from what the app holds. Asking the model produced
         // "you have not given me any task" while a change was still waiting for his yes.
         String early = input.getText().toString().trim();
+        if (!early.isEmpty() && !busy.get() && !loadingThread
+                && AssistantActionLedger.isFollowUpQuestion(early)) {
+            // "Why do you forget?" is answered from the app's own ledger of what it actually did.
+            // Sending it to a provider is what produced "I will forget the previous edits".
+            input.setText("");
+            recordTurn("user", early, early);
+            answerFromLedger();
+            return;
+        }
+        if (!early.isEmpty() && !busy.get() && !loadingThread) {
+            AssistantSelection.Kind asked = AssistantSelection.question(early);
+            if (asked != AssistantSelection.Kind.NONE) {
+                // "Which project?" and "what can you do?" are answered from the app's own record of
+                // his selection. Sending them to a provider is what produced "I have no context".
+                input.setText("");
+                recordTurn("user", early, early);
+                answerSelection(asked);
+                return;
+            }
+        }
         if (!early.isEmpty() && !busy.get() && !loadingThread && AssistantApproval.isContinue(early)) {
             // A bare "اكمل" is not a yes and never writes anything. It goes to the saved task card
             // and the last verified checkpoint, and it does not reach a provider with no context.
@@ -3590,8 +3679,14 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         // Turn one of an approved edit: a typed proposal becomes a preview the app derived itself.
         io.github.abdurazaaqmohammed.agent.AssistantApprovalFlow.Offered attempted = null;
         try {
-            attempted = io.github.abdurazaaqmohammed.agent.AssistantApprovalFlow.offer(text,
-                    io.github.abdurazaaqmohammed.agent.AssistantProject.dir(requireContext()));
+            // A keyless endpoint has no tools, so it cannot read or change anything. Letting its
+            // JSON start a write would be an edit performed on a public model's word.
+            if (textOnlyTurn()) {
+                attempted = null;
+            } else {
+                attempted = io.github.abdurazaaqmohammed.agent.AssistantApprovalFlow.offer(text,
+                        io.github.abdurazaaqmohammed.agent.AssistantProject.dir(requireContext()));
+            }
         } catch (Throwable ignored) {
             attempted = null;
         }
@@ -3650,6 +3745,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         AssistantTaskJournal.Phase phase = entry.phaseOr(AssistantTaskJournal.Phase.INTERRUPTED);
         if (phase == AssistantTaskJournal.Phase.APPLYING) {
             journal.write(entry.withPhase(AssistantTaskJournal.Phase.INTERRUPTED, null));
+            noteAction("INTERRUPTED", entry.fileRel(), null);
             AssistantApproval.clear();
         } else if (phase == AssistantTaskJournal.Phase.OFFERED) {
             AssistantApproval.Pending call = journal.pending();
@@ -3685,6 +3781,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         journal.write(new AssistantTaskJournal.Entry(call.projectDir, call.fileRel, call.preview,
                 call.expectedSha256, call.newContent, AssistantTaskJournal.Phase.OFFERED.name(),
                 call.createdAt, System.currentTimeMillis(), null));
+        noteAction("OFFERED", call.fileRel, null);
         showTaskCard();
     }
 
@@ -3700,6 +3797,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         AssistantTaskJournal.Entry entry = journal == null ? null : journal.read();
         if (entry == null) return;
         journal.write(entry.withPhase(AssistantTaskJournal.Phase.APPLIED, entry.fileRel()));
+        noteAction("APPLIED", entry.fileRel(), null);
         ui.post(this::showTaskCard);
     }
 
@@ -3707,6 +3805,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         AssistantTaskJournal.Entry entry = journal == null ? null : journal.read();
         if (entry == null) return;
         journal.write(entry.withPhase(AssistantTaskJournal.Phase.FAILED, why));
+        noteAction("FAILED", entry.fileRel(), why);
         ui.post(this::showTaskCard);
     }
 
@@ -3878,6 +3977,95 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         AssistantApproval.clear();
         if (journal != null) journal.clear();
         showTaskCard();
+    }
+
+    /** What the app actually did, newest first, or the truth that it has no record at all. */
+    private void answerFromLedger() {
+        var actions = AssistantActionLedger.recent(requireContext(), 3,
+                AssistantProject.dir(requireContext()));
+        if (actions.isEmpty()) {
+            recordTurn("assistant", getString(
+                    io.github.abdurazaaqmohammed.MPManager.R.string.studio_ledger_empty), null);
+            return;
+        }
+        StringBuilder answer = new StringBuilder(getString(
+                io.github.abdurazaaqmohammed.MPManager.R.string.studio_ledger_head));
+        for (var action : actions) {
+            String kind = switch (action.kind() == null ? "" : action.kind()) {
+                case "OFFERED", "APPLYING" -> getString(
+                        io.github.abdurazaaqmohammed.MPManager.R.string.studio_ledger_offered);
+                case "APPLIED" -> getString(
+                        io.github.abdurazaaqmohammed.MPManager.R.string.studio_ledger_applied);
+                case "FAILED" -> getString(
+                        io.github.abdurazaaqmohammed.MPManager.R.string.studio_ledger_failed);
+                default -> getString(
+                        io.github.abdurazaaqmohammed.MPManager.R.string.studio_ledger_interrupted);
+            };
+            String when = android.text.format.DateUtils.getRelativeTimeSpanString(action.at(),
+                    System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString();
+            answer.append('\n').append(getString(
+                    io.github.abdurazaaqmohammed.MPManager.R.string.studio_ledger_line,
+                    kind, action.fileRel() == null ? "" : action.fileRel(), when));
+        }
+        recordTurn("assistant", answer.toString(), null);
+    }
+
+    /** Records one verified step in the ledger, next to the journal entry it belongs to. */
+    private void noteAction(String kind, String fileRel, String outcome) {
+        try {
+            AssistantActionLedger.add(requireContext(), new AssistantActionLedger.Action(
+                    System.currentTimeMillis(), kind, AssistantSelection.projectName(requireContext()),
+                    fileRel, outcome, AssistantProject.dir(requireContext())));
+        } catch (Throwable ignored) {
+            // A ledger that cannot be written must never cost him the turn.
+        }
+    }
+
+    /** What the app knows about his selection, and what it can actually do with it. */
+    private void answerSelection(AssistantSelection.Kind kind) {
+        android.content.Context context = requireContext();
+        if (kind == AssistantSelection.Kind.CAPABILITY) {
+            String answer = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_capability_answer);
+            if (textOnlyTurn()) {
+                answer = answer + " " + getString(
+                        io.github.abdurazaaqmohammed.MPManager.R.string.studio_capability_text_only);
+            }
+            recordTurn("assistant", answer, null);
+            return;
+        }
+        String name = AssistantSelection.projectName(context);
+        String open = AssistantSelection.openFile(context);
+        AssistantSelectionStore.Selection picked = AssistantSelectionStore.read(context);
+        String answer;
+        if (AssistantSelectionStore.read(context) != null
+                && AssistantSelectionStore.usable(context) == null) {
+            // A revoked grant or a deleted file: say it is gone rather than pretending to see it.
+            answer = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_selection_revoked,
+                    AssistantSelectionStore.displayName(picked));
+            AssistantSelectionStore.clear(context);
+            recordTurn("assistant", answer, null);
+            return;
+        }
+        if (!name.isEmpty()) {
+            answer = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_selection_project,
+                    name, AssistantSelection.projectKind(context), AssistantSelection.projectFiles(context));
+            if (!open.isEmpty()) {
+                answer = answer + " " + getString(
+                        io.github.abdurazaaqmohammed.MPManager.R.string.studio_selection_open_file,
+                        new File(open).getName());
+            }
+        } else if (!open.isEmpty()) {
+            answer = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_selection_file_only,
+                    new File(open).getName());
+        } else if (picked != null) {
+            // A SAF selection is not a project: the project tools do not read a document URI, so the
+            // answer says it is recorded and does not pretend the tools can reach it.
+            answer = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_selection_picked,
+                    AssistantSelectionStore.displayName(picked));
+        } else {
+            answer = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_selection_none);
+        }
+        recordTurn("assistant", answer, null);
     }
 
     /**

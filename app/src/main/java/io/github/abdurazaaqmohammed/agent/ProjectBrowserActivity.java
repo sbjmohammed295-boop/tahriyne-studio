@@ -71,6 +71,9 @@ public class ProjectBrowserActivity extends BaseActivity {
         rootView.addView(title);
 
         pathLabel = new TextView(this);
+        // The project name sits on the same reading edge as the rows; the path text stays LTR.
+        pathLabel.setTextDirection(View.TEXT_DIRECTION_LTR);
+        pathLabel.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         pathLabel.setTextSize(12f);
         pathLabel.setAlpha(0.8f);
         pathLabel.setPadding(p, dp(2), p, dp(6));
@@ -79,8 +82,10 @@ public class ProjectBrowserActivity extends BaseActivity {
         LinearLayout tools = new LinearLayout(this);
         tools.setOrientation(LinearLayout.HORIZONTAL);
         tools.setPadding(p, 0, p, dp(6));
-        tools.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        tools.addView(small("Up", v -> up()), new LinearLayout.LayoutParams(0, dp(42), 1f));
+        // The row of buttons follows the screen: in Arabic the first one sits on the right.
+        tools.setLayoutDirection(View.LAYOUT_DIRECTION_LOCALE);
+        tools.addView(small(getString(R.string.agent_project_up), v -> up()),
+                new LinearLayout.LayoutParams(0, dp(42), 1f));
         MaterialButton askBtn = small(getString(R.string.agent_project_ask), v -> askAboutOpenFile());
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(0, dp(42), 1f);
         alp.leftMargin = dp(6);
@@ -197,7 +202,7 @@ public class ProjectBrowserActivity extends BaseActivity {
         dirs.sort(Comparator.comparing(f -> f.getName().toLowerCase(Locale.US)));
         plain.sort(Comparator.comparing(f -> f.getName().toLowerCase(Locale.US)));
 
-        for (File d : dirs) list.addView(row(d.getName() + "/", "folder", v -> {
+        for (File d : dirs) list.addView(row(d.getName() + "/", getString(R.string.folder), v -> {
             current = d;
             showDir();
         }));
@@ -220,12 +225,17 @@ public class ProjectBrowserActivity extends BaseActivity {
         box.setMinimumHeight(dp(52));
         TextView n = new TextView(this);
         n.setText(name);
+        // The row mirrors with the screen, the name itself stays left to right.
+        n.setTextDirection(View.TEXT_DIRECTION_LTR);
+        n.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         n.setTextSize(13f);
         n.setSingleLine(true);
         n.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
         box.addView(n);
         TextView s = new TextView(this);
         s.setText(sub);
+        s.setTextDirection(View.TEXT_DIRECTION_LTR);
+        s.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
         s.setTextSize(11f);
         s.setAlpha(0.7f);
         box.addView(s);

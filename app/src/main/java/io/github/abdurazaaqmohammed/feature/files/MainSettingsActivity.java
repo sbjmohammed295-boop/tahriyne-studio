@@ -169,8 +169,12 @@ public class MainSettingsActivity extends BaseActivity {
 
         LinearLayout body = new LinearLayout(this);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.addView(contentFrame, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        // A real empty band under the page, so the floating assistant has somewhere to dock
+        // that is not on a control: without it the bubble sits on the last slider row.
+        LinearLayout.LayoutParams contentParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f);
+        contentParams.bottomMargin = Math.round(72 * getResources().getDisplayMetrics().density);
+        body.addView(contentFrame, contentParams);
         if (!unifiedMode) {
             nav = new BottomNavigationView(this);
             nav.setId(R.id.settingsBottomNav);

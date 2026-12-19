@@ -2,7 +2,7 @@
 <resources>
     <!-- AI assistant shell -->
     <string name="agent_title">AI Assistant</string>
-    <string name="agent_model_tap">Tap to choose a model</string>
+    <string name="agent_model_tap">Pick a model</string>
     <string name="agent_send">Send</string>
     <string name="agent_message_hint">Message</string>
     <string name="agent_attach_file">Attach file</string>
@@ -504,4 +504,28 @@ Answer: %4$s</string>
     <string name="studio_continue_interrupted_unchanged">A change was being written to %1$s when the app closed, and the file is still unchanged. I did not run anything again. Say yes again if you want it retried.</string>
     <string name="studio_continue_interrupted_different">A change was being written to %1$s when the app closed, and the file now holds something else. I did not run anything again; check it.</string>
     <string name="studio_continue_nothing">There is nothing in progress to carry on with. Tell me what you want done.</string>
+    <string name="studio_selection_project">I am on project %1$s (%2$s, %3$d files).</string>
+    <string name="studio_selection_open_file">The file open right now is %1$s.</string>
+    <string name="studio_selection_file_only">No project is recorded yet, but the file open right now is %1$s. Once you decompile an APK or open a project, I know the whole of it.</string>
+    <string name="studio_selection_none">I have no project or file recorded right now. Open a file or decompile an APK, then ask me, and I will know what you are working on.</string>
+    <string name="studio_capability_answer">I can read and search the files you select. The app manual tools can edit text in files, build and sign, but from this chat the only change that can happen, after your approval, is replacing an existing string in strings.xml. There is no upload in this build. Open access to the whole phone or to other apps data is not something the app does.</string>
+    <string name="studio_capability_text_only">Right now the provider takes no key: text only, no tools, no file reading, no edits.</string>
+    <string name="studio_selection_picked">I have your selection: %1$s. It is saved locally and read-only; the project tools do not read it yet.</string>
+    <string name="studio_selection_revoked">The selection I had (%1$s) is no longer available: the grant was revoked or the file was removed. Pick it again and I will know it.</string>
+    <string name="studio_select_file">Select a file</string>
+    <string name="studio_select_folder">Select a folder</string>
+    <string name="studio_selection_file">Recorded: %1$s (an APK file, read-only). It is not sent to any provider, and the project tools do not read it yet; to work on it, decompile it or copy it into a project.</string>
+    <string name="studio_selection_folder">Recorded: %1$s (a folder, read-only). It is not sent to any provider, and the project tools do not read it yet; to work on its files, copy them into a project.</string>
+    <string name="studio_selection_unreadable">I recorded %1$s but could not read it: the grant was not given, or the provider did not answer. Pick it again.</string>
+    <string name="studio_selection_cancelled">Nothing was selected.</string>
+    <string name="studio_selection_note">The selection is saved locally, read-only, and is not sent to any provider.</string>
+    <string name="studio_ledger_empty">No verified action was saved for this project. What I record is what the app itself does after your approval; you may have done things by hand, or before this was recorded, and I have no record of those.</string>
+    <string name="studio_ledger_head">This is what I actually recorded for this project, newest first:</string>
+    <string name="studio_ledger_line">- %1$s · %2$s · %3$s</string>
+    <string name="studio_ledger_offered">offered a change (not applied)</string>
+    <string name="studio_ledger_applied">applied a change</string>
+    <string name="studio_ledger_failed">a step did not go through</string>
+    <string name="studio_ledger_interrupted">a step was interrupted</string>
+    <string name="studio_selection_file_plain">Recorded: %1$s (a file, read-only). It is not sent to any provider, and the project tools do not read it yet; to work on it, copy it into a project.</string>
+    <string name="agent_project_up">Up</string>
 </resources>

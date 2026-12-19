@@ -466,7 +466,6 @@
         <activity
             android:name="io.github.abdurazaaqmohammed.feature.files.MainSettingsActivity"
             android:exported="false"
-            android:theme="@style/Theme.Material3.DayNight.NoActionBar"
             android:configChanges="orientation|screenSize|keyboardHidden" />
         <activity
             android:name="io.github.abdurazaaqmohammed.ui.editor.EditorSettingsActivity"

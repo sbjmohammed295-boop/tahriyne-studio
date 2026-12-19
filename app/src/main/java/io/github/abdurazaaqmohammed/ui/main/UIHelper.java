@@ -226,7 +226,7 @@ public class UIHelper {
         textView.setTag(R.id.compress_path_full, resolved);
         clearPendingCompressListener(textView);
         if (PreferenceManager.getDefaultSharedPreferences(context)
-                .getBoolean("compress_path_display", false)) {
+                .getBoolean("compress_path_display", true)) {
             compressPath(textView, resolved);
             return;
         }
@@ -269,7 +269,7 @@ public class UIHelper {
                             }
                             String latest = fullTextOf(textView);
                             if (PreferenceManager.getDefaultSharedPreferences(context)
-                                    .getBoolean("compress_path_display", false)) {
+                                    .getBoolean("compress_path_display", true)) {
                                 compressPath(textView, latest);
                             } else {
                                 textView.setText(latest);

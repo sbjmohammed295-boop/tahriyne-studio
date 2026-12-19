@@ -130,7 +130,10 @@ public final class FloatingAssistant implements Application.ActivityLifecycleCal
             homeBottom = homeContent == null ? 0 : homeContent.getPaddingBottom();
             size = dp(48); edge = dp(8); gesture = ViewConfiguration.get(a).getScaledTouchSlop();
             right = prefs(a).getBoolean(RIGHT, h.getLayoutDirection() != View.LAYOUT_DIRECTION_RTL);
-            fraction = prefs(a).getFloat(POSITION, .52f);
+            // Dock low by default: a bubble parked mid-screen sits on top of a card or a row,
+            // and the part it covers cannot be tapped. Low, it stays in the empty
+            // area under the content, and the scroll padding lets the last row clear it.
+            fraction = prefs(a).getFloat(POSITION, 1f);
             button = new TextView(a);
             button.setId(TAG);
             button.setText(R.string.studio_assistant_badge);
@@ -275,7 +278,19 @@ public final class FloatingAssistant implements Application.ActivityLifecycleCal
             minY = Math.max(edge + dp(56), bars.top + edge - location[1]);
             int rootBottom = host.getRootView().getHeight() - Math.max(bars.bottom, imeBottom) - location[1];
             int bottom = Math.min(host.getHeight(), Math.min(visibleHeight, rootBottom));
-            maxY = bottom - size - dp(64);
+            // The bottom dock sits just above the safe bottom edge, so a screen can keep the
+            // last 60dp of its list clear and the bubble lands in that band instead of on a card.
+            // Screens with their own bottom bar keep it tappable: the bubble stops above it.
+            // The file manager's action bar and the settings tab bar are both covered here.
+            int ownBar = 0;
+            for (int id : new int[]{io.github.abdurazaaqmohammed.MPManager.R.id.bottomBarContainer,
+                    io.github.abdurazaaqmohammed.MPManager.R.id.settingsBottomNav}) {
+                View bar = activity.findViewById(id);
+                if (bar != null && bar.getVisibility() == View.VISIBLE && bar.getHeight() > 0) {
+                    ownBar = Math.max(ownBar, bar.getHeight());
+                }
+            }
+            maxY = bottom - size - dp(12) - ownBar;
         }
 
         void place() {

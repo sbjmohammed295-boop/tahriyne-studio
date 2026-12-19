@@ -3203,5 +3203,7 @@
     <string name="agent_log_close">وقف وسدّ</string>
     <string name="agent_log_open">حل نشاط المساعد</string>
     <string name="agent_log_channel">نشاط المساعد</string>
+    <string name="my_themes">ثيماتي</string>
+    <string name="logs_dir">مجلد السجلات</string>
 </resources>
 

@@ -66,10 +66,16 @@ final class AssistantStatus {
     static boolean isStatusQuestion(String text) {
         String asked = strip(text);
         if (asked.isEmpty() || asked.length() > 64) return false;
-        for (String phrase : PHRASES) {
-            if (asked.equals(phrase)) return true;
-        }
-        return false;
+        return PHRASES_NORMALIZED.contains(asked);
+    }
+
+    /** The phrases in the same shape strip() produces. */
+    private static final java.util.Set<String> PHRASES_NORMALIZED = normalize(PHRASES);
+
+    private static java.util.Set<String> normalize(String[] phrases) {
+        java.util.Set<String> all = new java.util.HashSet<>();
+        for (String phrase : phrases) all.add(strip(phrase));
+        return java.util.Set.copyOf(all);
     }
 
     /** Lower case, no Arabic diacritics, no punctuation, filler removed, single spaces. */

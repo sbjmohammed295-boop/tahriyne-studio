@@ -18,6 +18,7 @@ import io.github.abdurazaaqmohammed.util.misc.UpdateUtil;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Typeface;
@@ -56,6 +57,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.textfield.TextInputEditText;
 
@@ -374,7 +376,7 @@ public class SettingsController {
                 settings.edit().putBoolean("back_navigates_folders", isChecked).apply());
 
         CompoundButton compressPathToggle = settingsDialog.findViewById(R.id.compressPathToggle);
-        compressPathToggle.setChecked(settings.getBoolean("compress_path_display", false));
+        compressPathToggle.setChecked(settings.getBoolean("compress_path_display", true));
         compressPathToggle.setOnCheckedChangeListener((buttonView, isChecked) -> {
             settings.edit().putBoolean("compress_path_display", isChecked).apply();
             if (activity instanceof MainActivity main) main.refreshFolderPathDisplay();
@@ -1016,11 +1018,24 @@ public class SettingsController {
         };
     }
 
+    private void tintSeek(SeekBar seek) {
+        if (seek == null) return;
+        int accent = activity.getColor(R.color.brand_primary);
+        int track = MaterialColors.getColor(activity,
+                com.google.android.material.R.attr.colorOutline, 0xFF3A414D);
+        seek.setProgressTintList(ColorStateList.valueOf(accent));
+        seek.setThumbTintList(ColorStateList.valueOf(accent));
+        seek.setProgressBackgroundTintList(ColorStateList.valueOf(track));
+    }
+
     private void setupAppearanceSettings(ViewFinder root, SharedPreferences settings) {
         TextView sizeLabel = root.findViewById(R.id.fileSizeLabel);
         SeekBar sizeSeek = root.findViewById(R.id.fileSizeSeek);
         TextView linesLabel = root.findViewById(R.id.fileLinesLabel);
         SeekBar linesSeek = root.findViewById(R.id.fileLinesSeek);
+        // The rest of Studio is one violet accent; the stock seek bars were the only teal left.
+        tintSeek(sizeSeek);
+        tintSeek(linesSeek);
         AutoCompleteTextView dateTv = root.findViewById(R.id.dateFormatTv);
         LinearLayout previewHolder = root.findViewById(R.id.fileSizePreview);
         View previewRow = LayoutInflater.from(activity).inflate(R.layout.list_file, previewHolder, false);
