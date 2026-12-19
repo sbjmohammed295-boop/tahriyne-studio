@@ -3285,5 +3285,6 @@ The stub application is replaced with the real one found in the dump and all inj
     <string name="agent_log_close">Stop and close</string>
     <string name="agent_log_open">Open assistant activity</string>
     <string name="agent_log_channel">Assistant activity</string>
+    <string name="agent_no_project_short">No project</string>
 </resources>
 

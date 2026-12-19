@@ -81,6 +81,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     private com.google.android.material.chip.Chip voiceChip;
     private final java.util.List<File> pending = new java.util.ArrayList<>();
     private TextView contextCard;
+    private TextView projectChip;
     private LinearLayout contextPanel;
     private TextView setupCard, welcome;
     private LinearLayout composer;
@@ -211,7 +212,28 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         modelChip.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
         modelChip.setOnClickListener(v -> pickModel());
         modelChip.setPaddingRelative(dp(8), dp(4), dp(8), dp(4));
-        titles.addView(modelChip);
+        LinearLayout chips = new LinearLayout(themed());
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        chips.setGravity(Gravity.CENTER_VERTICAL);
+        projectChip = new TextView(themed());
+        projectChip.setTextSize(13f);
+        projectChip.setGravity(Gravity.CENTER_VERTICAL);
+        projectChip.setMinHeight(dp(40));
+        projectChip.setMaxLines(1);
+        projectChip.setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
+        projectChip.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        projectChip.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        projectChip.setTextColor(themeColor(com.google.android.material.R.attr.colorPrimary, 0xFF8B7CFF));
+        var chipBackground = round(themeColor(com.google.android.material.R.attr.colorSurfaceContainerHigh, 0xFF1B212B), 10);
+        chipBackground.setStroke(dp(1), themeColor(com.google.android.material.R.attr.colorPrimary, 0xFF8B7CFF));
+        projectChip.setBackground(chipBackground);
+        projectChip.setPaddingRelative(dp(8), dp(4), dp(8), dp(4));
+        projectChip.setOnClickListener(v -> showProject());
+        LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, -2);
+        chipParams.setMarginEnd(dp(6));
+        chips.addView(projectChip, chipParams);
+        chips.addView(modelChip, new LinearLayout.LayoutParams(-2, -2));
+        titles.addView(chips);
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
         header.addView(iconButton(io.github.abdurazaaqmohammed.MPManager.R.drawable.baseline_settings_24, getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_menu_settings), v -> showSettings()));
         header.addView(iconButton(io.github.abdurazaaqmohammed.MPManager.R.drawable.baseline_more_vert_24, getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_more), v -> showMenu(v)));
@@ -1273,7 +1295,13 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         return t;
     }
 
-    /** Small round speaker badge: the assistant mark, or a person for the user. */
+    /**
+     * Small round speaker badge: a star for the assistant, a person for the user.
+     *
+     * <p>The brand mark is a chevron in a circle, and in the transcript that reads as a send
+     * button floating beside the answer. The badge keeps its job - it says who is speaking -
+     * but with a glyph that cannot be mistaken for a control.
+     */
     private View avatarView(boolean user, int size) {
         ImageView avatar = new ImageView(themed());
         int accent = themeColor(com.google.android.material.R.attr.colorPrimary, 0xFF8B7CFF);
@@ -1286,14 +1314,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         avatar.setBackground(circle);
         avatar.setImageResource(user
                 ? io.github.abdurazaaqmohammed.MPManager.R.drawable.ic_studio_person
-                : io.github.abdurazaaqmohammed.MPManager.R.drawable.ic_studio_mark);
-        if (!user) {
-            // The mark carries its own colour, so it is drawn as-is.
-            avatar.setColorFilter(null);
-            avatar.setBackground(null);
-            avatar.setPadding(0, 0, 0, 0);
-            return avatar;
-        }
+                : io.github.abdurazaaqmohammed.MPManager.R.drawable.ic_studio_assistant);
         avatar.setColorFilter(user
                 ? themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFB8C0CC)
                 : accent);
@@ -1749,7 +1770,22 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     public void onResume() {
         super.onResume();
         refreshModelChip();
+        refreshProjectChip();
         refreshSetup();
+    }
+
+    /** The active project is part of the header, not something he has to ask for. */
+    private void refreshProjectChip() {
+        if (projectChip == null) return;
+        String dir = io.github.abdurazaaqmohammed.agent.AssistantProject.dir(requireContext());
+        String label;
+        if (dir == null || dir.isEmpty()) {
+            label = getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_no_project_short);
+        } else {
+            String name = new java.io.File(dir).getName();
+            label = name == null || name.isEmpty() ? dir : name;
+        }
+        projectChip.setText(label + "  \u25BE");
     }
 
     /** Entry points from the APK "More" menu. */
