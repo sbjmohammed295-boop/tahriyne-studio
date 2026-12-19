@@ -18,11 +18,23 @@ public final class AssistantApproval {
     /** An approval a few minutes later is not approval of this. */
     private static final long WINDOW_MS = 10L * 60L * 1000L;
 
-    /** Short words that mean "yes, do the change you just showed me". */
+    /**
+     * Short words that mean "yes, do the change you just showed me".
+     *
+     * <p>"كمل" and "اكمل" are deliberately not here. A bare continuation means "carry on with what
+     * you were doing", which is not the same as "write this file". Approval of a mutation is its own
+     * word, and a continuation is answered from the saved task instead of being read as a yes.</p>
+     */
     private static final String[] APPROVALS = {
-            "نعم", "ايوا", "إيوا", "ايه", "أيه", "صافي", "كمل", "كمّل", "ديرها", "دير", "طبق", "طبّق",
-            "واخا", "مزيان", "تمام", "تم", "ok", "okay", "yes", "yep", "yeah", "go", "go ahead",
-            "do it", "apply", "proceed", "sure"
+            "نعم", "ايوا", "إيوا", "ايه", "أيه", "صافي", "ديرها", "دير", "طبق", "طبّق",
+            "واخا", "مزيان", "تمام", "تم", "ok", "okay", "yes", "yep", "yeah", "go ahead",
+            "do it", "apply", "sure"
+    };
+
+    /** Words that mean "carry on", never "write this file". */
+    private static final String[] CONTINUATIONS = {
+            "كمل", "كمّل", "اكمل", "أكمل", "كمل من بعد", "واصل", "كمل العمل", "اكمل العمل",
+            "continue", "carry on", "resume", "go on", "keep going"
     };
 
     private static volatile Pending pending;
@@ -84,6 +96,21 @@ public final class AssistantApproval {
         return pending;
     }
 
+    /**
+     * Puts a change back in place after the screen was rebuilt, so his yes still applies the change
+     * he was shown instead of starting the conversation over. Only an offer the journal still holds
+     * as OFFERED reaches here.
+     */
+    static synchronized void restore(Pending call) {
+        pending = call;
+    }
+
+    /** Rebuilds a pending change from the journal on disk. */
+    static Pending rebuild(String projectDir, String fileRel, String newContent, String preview,
+                           String expectedSha256, long createdAt) {
+        return new Pending(projectDir, fileRel, newContent, preview, expectedSha256, createdAt);
+    }
+
     public static synchronized void clear() {
         pending = null;
     }
@@ -93,13 +120,12 @@ public final class AssistantApproval {
      * "نعم" is a new request, not an approval of the old one.
      */
     public static boolean isApproval(String text) {
-        if (text == null) return false;
-        String cleaned = text.trim().toLowerCase(java.util.Locale.ROOT)
-                .replace("!", "").replace("؟", "").replace("?", "")
-                .replace("،", " ").replace(",", " ").replace(".", " ").replace("…", " ");
-        while (cleaned.contains("  ")) cleaned = cleaned.replace("  ", " ");
-        cleaned = cleaned.trim();
+        String cleaned = tidy(text);
         if (cleaned.isEmpty() || cleaned.length() > 24) return false;
+        // A continuation is never an approval, whatever else it contains.
+        for (String word : CONTINUATIONS) {
+            if (cleaned.equals(word)) return false;
+        }
         for (String word : APPROVALS) {
             if (cleaned.equals(word)) return true;
         }
@@ -107,6 +133,29 @@ public final class AssistantApproval {
             if (cleaned.startsWith(word + " ") || cleaned.endsWith(" " + word)) return true;
         }
         return false;
+    }
+
+    /**
+     * True when this message only asks to carry on, in the same shape the approval check uses: the
+     * whole message, short, nothing else. A long message that mentions "كمل" is a new request.
+     */
+    public static boolean isContinue(String text) {
+        String cleaned = tidy(text);
+        if (cleaned.isEmpty() || cleaned.length() > 24) return false;
+        for (String word : CONTINUATIONS) {
+            if (cleaned.equals(word)) return true;
+        }
+        return false;
+    }
+
+    /** The shared clean-up: trimmed, lower case, no trailing punctuation, single spaces. */
+    private static String tidy(String text) {
+        if (text == null) return "";
+        String cleaned = text.trim().toLowerCase(java.util.Locale.ROOT)
+                .replace("!", "").replace("؟", "").replace("?", "")
+                .replace("،", " ").replace(",", " ").replace(".", " ").replace("…", " ");
+        while (cleaned.contains("  ")) cleaned = cleaned.replace("  ", " ");
+        return cleaned.trim();
     }
 
     /** What happened to an approval. */

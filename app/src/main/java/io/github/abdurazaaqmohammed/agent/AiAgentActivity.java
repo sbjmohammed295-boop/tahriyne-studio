@@ -37,7 +37,10 @@ public class AiAgentActivity extends BaseActivity {
         View content = findViewById(android.R.id.content);
         ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {
             var bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
-            applyChatInsets(view, bars.left, bars.top, bars.right, bars.bottom, insets.getInsets(WindowInsetsCompat.Type.ime()).bottom);
+            // System bars only. The fragment pads the composer by the keyboard height itself, so
+            // one owner moves it: with both, the composer floats above a gap and the chat above it
+            // collapses, which is what made typing look broken on the phone.
+            applyChatInsets(view, bars.left, bars.top, bars.right, bars.bottom, 0);
             return insets;
         });
         ViewCompat.requestApplyInsets(content);

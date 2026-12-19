@@ -44,12 +44,12 @@ public class AssistantApprovalFlowTest {
 
     @Test
     public void shortApprovalsCountAndLongMessagesDoNot() {
-        for (String yes : new String[]{"نعم", "كمل", "صافي", "ديرها", "واخا", "نعم كمل", "ok", "yes",
+        for (String yes : new String[]{"نعم", "صافي", "ديرها", "واخا", "نعم كمل", "ok", "yes",
                 "go ahead", "do it", "تمام"}) {
             assertTrue("approval: " + yes, AssistantApproval.isApproval(yes));
         }
         for (String no : new String[]{"", "   ", "لا", "عدل تطبيق واتساب", "نعم ولكن بدل اللون للأحمر",
-                "what do you mean", "شكرا"}) {
+                "what do you mean", "شكرا", "كمل", "اكمل", "continue"}) {
             assertFalse("not an approval: " + no, AssistantApproval.isApproval(no));
         }
     }

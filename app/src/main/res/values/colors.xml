@@ -9,4 +9,5 @@
     <color name="brand_primary_dark">#B3A6FF</color>
     <color name="brand_secondary_dark">#5FF0D8</color>
     <color name="brand_tertiary_dark">#FFC98F</color>
+    <color name="studio_splash_bg">#0B0B0F</color>
 </resources>

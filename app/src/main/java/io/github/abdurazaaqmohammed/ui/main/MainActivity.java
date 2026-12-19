@@ -1172,6 +1172,16 @@ public class MainActivity extends BaseActivity implements PaneNavigationControll
         //WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
 
         setContentView(R.layout.activity_main);
+        // Cold start: Studio's own mark and name for a moment, in place of the original app's
+        // logo the system splash used to draw. Never on a recreation, never blocking.
+        if (savedInstanceState == null) {
+            try {
+                io.github.abdurazaaqmohammed.studio.StartupBrand.show(this);
+            } catch (RuntimeException brandingError) {
+                io.github.abdurazaaqmohammed.studio.ProblemLog.logThrowable(this, "UI",
+                        "startup brand frame could not be shown", brandingError);
+            }
+        }
         setupSystemBars();
         paneHighlight.attach();
         checkStoragePerm();

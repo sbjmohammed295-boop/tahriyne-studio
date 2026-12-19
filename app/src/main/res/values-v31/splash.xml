@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Android 12+ draws its own splash from this icon. It used to be the original app's
+         folder-and-robot logo; it is Studio's own mark now, on Studio's near-black. -->
     <style name="Theme.MPManager.Splash" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/mp_splash_animated</item>
-        <item name="android:windowSplashScreenAnimationDuration">600</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_tahriyne_mark</item>
+        <item name="android:windowSplashScreenBackground">@color/studio_splash_bg</item>
+        <item name="android:windowSplashScreenAnimationDuration">300</item>
+        <item name="android:windowBackground">@drawable/studio_splash_window</item>
     </style>
 </resources>

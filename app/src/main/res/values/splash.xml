@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Launch theme of MainActivity. Same parent as before, so nothing visual changes
-         except the Android 12+ splash icon (see values-v31/splash.xml). -->
-    <style name="Theme.MPManager.Splash" parent="Theme.Material3.DayNight.NoActionBar" />
+    <!-- Launch theme of MainActivity: Studio's own near-black and mark, so the first frame is
+         branded on every version instead of the platform default. -->
+    <style name="Theme.MPManager.Splash" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@drawable/studio_splash_window</item>
+    </style>
 </resources>

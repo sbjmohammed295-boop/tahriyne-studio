@@ -73,12 +73,18 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     private static final int MAX_DRAFT = 16000;
     private final java.util.ArrayList<AssistantThreadStore.Message> turns = new java.util.ArrayList<>();
     private AssistantThreadStore threadStore;
+    /** What the assistant was doing, on disk, so a rebuilt screen can still say where it stands. */
+    private AssistantTaskJournal journal;
+    /** The pending-change and last-result card, above the composer and outside the scroll. */
+    private LinearLayout taskCardHost;
+    /** The project this conversation is pointed at, one line, under the model. */
+    private TextView projectChip;
     private AssistantThreadStore.Target threadTarget;
     private boolean loadingThread, threadDirty;
     private int threadLoadToken;
     private String lineIdentity;
     private int sourceLine;
-    private TextView modelChip, pendingView, councilChip, webChip;
+    private TextView modelChip, pendingView;
     private com.google.android.material.chip.Chip voiceChip;
     private final java.util.List<File> pending = new java.util.ArrayList<>();
     private TextView contextCard;
@@ -213,6 +219,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     @Override
     public View onCreateView(android.view.LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
         threadStore = new AssistantThreadStore(requireContext().getApplicationContext());
+        journal = new AssistantTaskJournal(requireContext().getApplicationContext());
         compact = getArguments() != null && getArguments().getBoolean("panel");
         panelTheme = compact && requireActivity() instanceof androidx.appcompat.app.AppCompatActivity activity
                 ? AssistantSheet.editorTheme(activity) : null;
@@ -269,33 +276,27 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         watchChip.setVisibility(View.GONE);
         modelChip.setPaddingRelative(dp(8), dp(4), dp(8), dp(4));
         titles.addView(modelChip);
-        councilChip = new TextView(themed());
-        councilChip.setText("مجلس");
-        councilChip.setTextSize(12f);
-        councilChip.setGravity(Gravity.CENTER);
-        councilChip.setMinHeight(dp(32));
-        councilChip.setPaddingRelative(dp(10), dp(2), dp(10), dp(2));
-        councilChip.setTextColor(0xFF0B0B0F);
-        councilChip.setBackground(round(ACCENT, 10));
-        councilChip.setOnClickListener(v -> startActivity(
-                new android.content.Intent(requireContext(), CouncilActivity.class)));
-        LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(-2, -2);
-        chipParams.topMargin = dp(4);
-        titles.addView(councilChip, chipParams);
-        webChip = new TextView(themed());
-        webChip.setText("فحص ويب");
-        webChip.setTextSize(12f);
-        webChip.setGravity(Gravity.CENTER);
-        webChip.setMinHeight(dp(32));
-        webChip.setPaddingRelative(dp(10), dp(2), dp(10), dp(2));
-        webChip.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF));
-        webChip.setBackground(round(themeColor(com.google.android.material.R.attr.colorSurfaceContainerHigh, 0xFF1B212B), 10));
-        webChip.setOnClickListener(v -> startActivity(
-                new android.content.Intent(requireContext(), WebCheckActivity.class)));
-        LinearLayout.LayoutParams webParams = new LinearLayout.LayoutParams(-2, -2);
-        webParams.topMargin = dp(4);
-        webParams.leftMargin = dp(6);
-        titles.addView(webChip, webParams);
+        projectChip = new TextView(themed());
+        projectChip.setTextSize(11.5f);
+        projectChip.setMaxLines(1);
+        projectChip.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        projectChip.setVisibility(View.GONE);
+        projectChip.setPaddingRelative(dp(2), dp(2), dp(2), 0);
+        projectChip.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF9AA3AF));
+        projectChip.setOnClickListener(v -> showProject());
+        // One meta row under the title: the model on one side, the project on the other. The two
+        // extra screens moved into the overflow menu, so the header is two rows on a small phone
+        // instead of four with the keyboard up.
+        LinearLayout meta = new LinearLayout(themed());
+        meta.setOrientation(LinearLayout.HORIZONTAL);
+        meta.setGravity(Gravity.CENTER_VERTICAL);
+        titles.removeView(modelChip);
+        titles.removeView(projectChip);
+        meta.addView(modelChip, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams projectParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        projectParams.setMarginStart(dp(8));
+        meta.addView(projectChip, projectParams);
+        titles.addView(meta, new LinearLayout.LayoutParams(-1, -2));
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
         header.addView(iconButton(io.github.abdurazaaqmohammed.MPManager.R.drawable.baseline_settings_24, getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_menu_settings), v -> showSettings()));
         header.addView(iconButton(io.github.abdurazaaqmohammed.MPManager.R.drawable.baseline_more_vert_24, getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_assistant_more), v -> showMenu(v)));
@@ -459,7 +460,27 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         modelStatus.setPadding(dp(8), dp(3), dp(8), 0);
         modelStatus.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF9AA3AF));
         composer.addView(modelStatus, new LinearLayout.LayoutParams(-1, -2));
+        taskCardHost = new LinearLayout(themed());
+        taskCardHost.setOrientation(LinearLayout.VERTICAL);
+        taskCardHost.setVisibility(View.GONE);
+        taskCardHost.setPadding(p, dp(6), p, dp(6));
+        root.addView(taskCardHost, new LinearLayout.LayoutParams(-1, -2));
         root.addView(composer, new LinearLayout.LayoutParams(-1, -2));
+        // One owner for the keyboard on the full screen: the composer is padded by the keyboard
+        // height here, and the activity only pads for the system bars, so the two can never both
+        // move it and leave him typing behind the IME. The panel is sized by its own sheet.
+        if (!compact) {
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+                int ime = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.ime()).bottom;
+                boolean keyboard = ime > dp(60);
+                composer.setPadding(p, dp(4), p, dp(8) + Math.max(0, ime));
+                if (input != null) input.setMaxLines(keyboard ? 4 : 5);
+                if (lookLine != null) lookLine.setVisibility(keyboard ? View.GONE : View.VISIBLE);
+                if (keyboard && scroll != null) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+                return insets;
+            });
+            androidx.core.view.ViewCompat.requestApplyInsets(root);
+        }
         // The panel needs the same tools as the full screen: the registry used to be built
         // only for the full screen, so a turn from the panel reached the model with a null
         // registry and died on the way. Build it for both, and survive a failure here.
@@ -485,6 +506,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             updatePending();
         }
         if (threadTarget == null) restoreDefaultThread();
+        restoreTaskState();
         drainWhenReady();
         showEmptyState();
         return root;
@@ -561,7 +583,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         if (changed) {
             input.setMaxLines(keyboard ? 2 : 5);
             pendingView.setMaxLines(keyboard ? 1 : 3);
-            if (keyboard) scroll.post(() -> scroll.scrollTo(0, chat.getBottom()));
+            if (keyboard) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
         }
         if (keyboard && changed && contextExpanded) {
             contextExpanded = false;
@@ -2136,9 +2158,13 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         m.getMenu().add(0, 12, 11, getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_watch_start));
         m.getMenu().add(0, 13, 12, getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_profile_title));
         m.getMenu().add(0, 14, 13, getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_tools_title));
+        m.getMenu().add(0, 15, 14, "مجلس النماذج");
+        m.getMenu().add(0, 16, 15, "فحص صفحة ويب");
         m.setOnMenuItemClickListener(i -> {
             switch (i.getItemId()) {
                 case 14: showToolList(); break;
+                case 15: startActivity(new android.content.Intent(requireContext(), CouncilActivity.class)); break;
+                case 16: startActivity(new android.content.Intent(requireContext(), WebCheckActivity.class)); break;
                 case 12: askToWatchScreen(); break;
                 case 13: AssistantProfile.edit(requireContext(), null); break;
                 case 1: resetChat(); break;
@@ -2222,7 +2248,9 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     public void onResume() {
         super.onResume();
         refreshModelChip();
+        refreshProjectChip();
         refreshSetup();
+        showTaskCard();
     }
 
     /** Entry points from the APK "More" menu. */
@@ -3235,6 +3263,23 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     }
 
     private void onSend() {
+        // "What are you doing?" is answered from what the app holds. Asking the model produced
+        // "you have not given me any task" while a change was still waiting for his yes.
+        String early = input.getText().toString().trim();
+        if (!early.isEmpty() && !busy.get() && !loadingThread && AssistantApproval.isContinue(early)) {
+            // A bare "اكمل" is not a yes and never writes anything. It goes to the saved task card
+            // and the last verified checkpoint, and it does not reach a provider with no context.
+            input.setText("");
+            recordTurn("user", early, early);
+            resumeFromSavedState();
+            return;
+        }
+        if (!early.isEmpty() && !busy.get() && !loadingThread && AssistantStatus.isStatusQuestion(early)) {
+            input.setText("");
+            recordTurn("user", early, early);
+            answerStatusFromState();
+            return;
+        }
         beginTurnPanel();
         String text = input.getText().toString().trim();
         if ((text.isEmpty() && pending.isEmpty()) || busy.get() || loadingThread) return;
@@ -3299,10 +3344,17 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                 // An approval is applied here, by the app, before any model is asked: the pending call
                 // is local state, so it survives a keyless endpoint that gets no earlier turns.
                 boolean approvedApplied = false;
+                if (io.github.abdurazaaqmohammed.agent.AssistantApproval.isApproval(userText)
+                        && io.github.abdurazaaqmohammed.agent.AssistantApproval.peek() != null) {
+                    // Written before the write starts: a process that dies here is recorded as
+                    // interrupted, never as done, and never replayed.
+                    markApplying();
+                }
                 try {
+                    // The approved write runs on the app's executor, so leaving the screen while it
+                    // runs cannot cancel it; the journal records the outcome, not this thread.
                     io.github.abdurazaaqmohammed.agent.AssistantApproval.Outcome approved =
-                            io.github.abdurazaaqmohammed.agent.AssistantApproval.applyIfApproved(
-                                    userText,
+                            AssistantApprovedWork.applyAndWait(journal, userText,
                                     io.github.abdurazaaqmohammed.agent.AssistantProject.dir(requireContext()),
                                     (fileRel, newContent) -> {
                                         if (registry == null) throw new IllegalStateException("no tools");
@@ -3316,7 +3368,13 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                                         ui.post(() -> {
                                             if (isAdded()) addTool("mp_project_write_text  " + done);
                                         });
-                                    });
+                                    }, 30000L);
+                    if (approved == null) {
+                        // Still running on the app's executor: it finishes there and the card says
+                        // what became of it. This turn does not pretend it is done.
+                        ui.post(this::showTaskCard);
+                        return;
+                    }
                     if (approved == io.github.abdurazaaqmohammed.agent.AssistantApproval.Outcome.APPLIED) {
                         approvedApplied = true;
                         ui.post(() -> {
@@ -3324,6 +3382,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                                     io.github.abdurazaaqmohammed.MPManager.R.string.agent_approved_applied));
                         });
                     } else if (approved != io.github.abdurazaaqmohammed.agent.AssistantApproval.Outcome.NONE) {
+                        ui.post(this::showTaskCard);
                         final String why = getString(
                                 approved == io.github.abdurazaaqmohammed.agent.AssistantApproval.Outcome.STALE
                                         ? io.github.abdurazaaqmohammed.MPManager.R.string.agent_approval_stale
@@ -3484,7 +3543,8 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                 ui.post(() -> {
                     if (isAdded()) row[0] = addToolRow(name, step);
                 });
-                showWorking(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_working_step, step));
+                showWorking(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_working_step,
+                        compactStep(step)));
                 if (cancelled) throw new Cancelled();
                 String result;
                 try {
@@ -3539,9 +3599,13 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         ui.post(() -> {
             if (getView() == null || !isAdded()) return;
             if (offered != null && offered.offered()) {
-                addTool(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_approval_preview,
-                        offered.preview));
-                recordTurn("assistant", offered.preview, null);
+                // The card below the conversation is the message: the preview, the file and the two
+                // answers. A bubble with the same words on top of it was the duplicate he saw.
+                recordOffer(offered.preview);
+                AssistantApproval.Pending call = AssistantApproval.peek();
+                recordTurnQuiet("assistant", getString(
+                        io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_offer_line,
+                        call == null ? "" : call.fileRel));
                 return;
             }
             if (offered != null && offered.refusal != null) {
@@ -3552,15 +3616,350 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             if (suggestion != null) offerMaintenanceSearch(reviewIdentity, suggestion);
             else {
                 if (streamBubble != null) {
-                    // The bubble already holds the answer as it arrived; do not print it twice.
+                    // The bubble already holds the answer as it arrived: update it in place and
+                    // record the turn without drawing a second one.
                     streamBubble.setText(text);
                     streamBubble = null;
+                    recordTurnQuiet("assistant", text);
+                } else {
+                    recordTurn("assistant", text, null);
                 }
-                recordTurn("assistant", text, null);
                 if (!timing.isEmpty()) addTool(timing);
                 speak(text);
             }
         });
+    }
+
+    // ---------------------------------------------------------------------------------------
+    // Continuity: what the assistant was doing, kept across leaving the screen and a rebuild.
+    // ---------------------------------------------------------------------------------------
+
+    /**
+     * Puts the task back on screen after the app was rebuilt: a change still waiting for his yes is
+     * restored so that yes still applies it, and anything the process died in the middle of is
+     * marked interrupted rather than reported as done or quietly re-run.
+     */
+    private void restoreTaskState() {
+        refreshProjectChip();
+        if (journal == null) return;
+        AssistantTaskJournal.Entry entry = journal.read();
+        if (entry == null) {
+            clearTaskCard();
+            return;
+        }
+        AssistantTaskJournal.Phase phase = entry.phaseOr(AssistantTaskJournal.Phase.INTERRUPTED);
+        if (phase == AssistantTaskJournal.Phase.APPLYING) {
+            journal.write(entry.withPhase(AssistantTaskJournal.Phase.INTERRUPTED, null));
+            AssistantApproval.clear();
+        } else if (phase == AssistantTaskJournal.Phase.OFFERED) {
+            AssistantApproval.Pending call = journal.pending();
+            if (call == null || !call.isFresh(System.currentTimeMillis())) {
+                journal.write(entry.withPhase(AssistantTaskJournal.Phase.FAILED, "expired"));
+                AssistantApproval.clear();
+            } else {
+                AssistantApproval.restore(call);
+            }
+        }
+        showTaskCard();
+    }
+
+    /** The project this conversation is pointed at, one line under the model. */
+    private void refreshProjectChip() {
+        if (projectChip == null) return;
+        String dir = AssistantProject.dir(requireContext());
+        if (dir == null || dir.isEmpty()) {
+            projectChip.setVisibility(View.GONE);
+            return;
+        }
+        String name = new File(dir).getName();
+        if (name == null || name.isEmpty()) name = dir;
+        projectChip.setText(getString(
+                io.github.abdurazaaqmohammed.MPManager.R.string.studio_chat_project_line, name));
+        projectChip.setVisibility(View.VISIBLE);
+    }
+
+    /** Records the offer the app just derived, so a rebuilt screen still knows about it. */
+    private void recordOffer(String preview) {
+        AssistantApproval.Pending call = AssistantApproval.peek();
+        if (journal == null || call == null) return;
+        journal.write(new AssistantTaskJournal.Entry(call.projectDir, call.fileRel, call.preview,
+                call.expectedSha256, call.newContent, AssistantTaskJournal.Phase.OFFERED.name(),
+                call.createdAt, System.currentTimeMillis(), null));
+        showTaskCard();
+    }
+
+    private void markApplying() {
+        AssistantApproval.Pending call = AssistantApproval.peek();
+        if (journal == null || call == null) return;
+        journal.write(new AssistantTaskJournal.Entry(call.projectDir, call.fileRel, call.preview,
+                call.expectedSha256, call.newContent, AssistantTaskJournal.Phase.APPLYING.name(),
+                call.createdAt, System.currentTimeMillis(), null));
+    }
+
+    private void markApplied() {
+        AssistantTaskJournal.Entry entry = journal == null ? null : journal.read();
+        if (entry == null) return;
+        journal.write(entry.withPhase(AssistantTaskJournal.Phase.APPLIED, entry.fileRel()));
+        ui.post(this::showTaskCard);
+    }
+
+    private void markFailed(String why) {
+        AssistantTaskJournal.Entry entry = journal == null ? null : journal.read();
+        if (entry == null) return;
+        journal.write(entry.withPhase(AssistantTaskJournal.Phase.FAILED, why));
+        ui.post(this::showTaskCard);
+    }
+
+    /** The one card above the composer: the change waiting for him, or what became of the last one. */
+    private void showTaskCard() {
+        if (taskCardHost == null || !isAdded()) return;
+        AssistantTaskJournal.Entry entry = journal == null ? null : journal.read();
+        taskCardHost.removeAllViews();
+        if (entry == null) {
+            taskCardHost.setVisibility(View.GONE);
+            return;
+        }
+        AssistantTaskJournal.Phase phase = entry.phaseOr(AssistantTaskJournal.Phase.INTERRUPTED);
+        int label = switch (phase) {
+            case OFFERED, APPLYING -> io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_offer_label;
+            case APPLIED -> io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_done_label;
+            case FAILED -> io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_failed_label;
+            default -> io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_interrupted_label;
+        };
+        LinearLayout card = new LinearLayout(themed());
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(14), dp(10), dp(14), dp(10));
+        android.graphics.drawable.GradientDrawable shape = round(0xFF14151B, 14);
+        shape.setStroke(Math.max(1, dp(1)), ACCENT);
+        card.setBackground(shape);
+
+        TextView head = new TextView(themed());
+        head.setText(label);
+        head.setTextSize(12.5f);
+        head.setTypeface(Typeface.DEFAULT_BOLD);
+        head.setTextColor(ACCENT);
+        card.addView(head);
+
+        // The project first, then the path once: the preview used to repeat the path it had already
+        // printed, which is what made the card read as a run-on line of mixed scripts.
+        String projectName = entry.projectDir() == null ? "" : new File(entry.projectDir()).getName();
+        if (projectName == null || projectName.isEmpty()) projectName = entry.projectDir();
+        TextView projectLine = new TextView(themed());
+        projectLine.setText(getString(
+                io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_project, projectName));
+        projectLine.setTextSize(11.5f);
+        projectLine.setMaxLines(1);
+        projectLine.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        projectLine.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF9AA3AF));
+        projectLine.setPadding(0, dp(2), 0, 0);
+        card.addView(projectLine);
+
+        TextView file = new TextView(themed());
+        file.setText(entry.fileRel() == null ? "" : entry.fileRel());
+        file.setTextSize(12f);
+        file.setTypeface(Typeface.MONOSPACE);
+        file.setTextDirection(View.TEXT_DIRECTION_LTR);
+        file.setMaxLines(1);
+        file.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        file.setTextColor(0xFFEDEEF3);
+        file.setPadding(0, dp(4), 0, 0);
+        card.addView(file);
+
+        String detail = entry.preview() == null ? "" : entry.preview();
+        if (phase == AssistantTaskJournal.Phase.FAILED && entry.result() != null) {
+            TextView body = new TextView(themed());
+            body.setText(detail);
+            body.setTextSize(12.5f);
+            body.setMaxLines(2);
+            body.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            body.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFA7B0BD));
+            body.setPadding(0, dp(2), 0, 0);
+            card.addView(body);
+        } else {
+            // The preview is "<file>: <before> -> <after>". The file is already on its own line, so
+            // the two values get a line each, left-to-right, so a path and a value never reorder.
+            String before = detail;
+            String after = null;
+            int arrow = detail.indexOf(" -> ");
+            if (arrow > 0) {
+                before = detail.substring(0, arrow);
+                after = detail.substring(arrow + 4);
+            }
+            String prefix = (entry.fileRel() == null ? "" : entry.fileRel()) + ": ";
+            if (before.startsWith(prefix)) before = before.substring(prefix.length());
+            addCardValue(card, io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_before, before, false);
+            if (after != null) {
+                addCardValue(card, io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_after, after, true);
+            }
+            if (phase == AssistantTaskJournal.Phase.INTERRUPTED) {
+                // A write that was in flight may have landed before the process died. Neither
+                // success nor "the file is untouched" can be claimed, so the card says exactly that.
+                TextView unsure = new TextView(themed());
+                unsure.setText(io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_interrupted_note);
+                unsure.setTextSize(11.5f);
+                unsure.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFA7B0BD));
+                unsure.setPadding(0, dp(6), 0, 0);
+                card.addView(unsure);
+            }
+        }
+
+        LinearLayout actions = new LinearLayout(themed());
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        actions.setPadding(0, dp(6), 0, 0);
+        if (phase == AssistantTaskJournal.Phase.OFFERED) {
+            var yes = io.github.abdurazaaqmohammed.ui.common.util.UiButtons.create(themed(),
+                    io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_yes,
+                    io.github.abdurazaaqmohammed.ui.common.util.UiButtons.Variant.PRIMARY);
+            yes.setId(io.github.abdurazaaqmohammed.MPManager.R.id.studio_assistant_task_yes);
+            yes.setOnClickListener(v -> approveFromCard());
+            var no = io.github.abdurazaaqmohammed.ui.common.util.UiButtons.create(themed(),
+                    io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_no,
+                    io.github.abdurazaaqmohammed.ui.common.util.UiButtons.Variant.TEXT);
+            no.setId(io.github.abdurazaaqmohammed.MPManager.R.id.studio_assistant_task_no);
+            no.setOnClickListener(v -> dismissTaskCard());
+            actions.addView(yes);
+            actions.addView(no);
+        } else {
+            var dismiss = io.github.abdurazaaqmohammed.ui.common.util.UiButtons.create(themed(),
+                    io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_dismiss,
+                    io.github.abdurazaaqmohammed.ui.common.util.UiButtons.Variant.TEXT);
+            dismiss.setId(io.github.abdurazaaqmohammed.MPManager.R.id.studio_assistant_task_dismiss);
+            dismiss.setOnClickListener(v -> dismissTaskCard());
+            actions.addView(dismiss);
+        }
+        card.addView(actions, new LinearLayout.LayoutParams(-1, -2));
+        taskCardHost.addView(card, new LinearLayout.LayoutParams(-1, -2));
+        taskCardHost.setVisibility(View.VISIBLE);
+        // The card took height from the feed: put the last message back in view above it.
+        if (scroll != null) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    /** One before/after line: the label in the interface language, the value left to right. */
+    private void addCardValue(LinearLayout card, int label, String value, boolean accent) {
+        LinearLayout row = new LinearLayout(themed());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(4), 0, 0);
+        TextView tag = new TextView(themed());
+        tag.setText(label);
+        tag.setTextSize(11f);
+        tag.setTextColor(themeColor(com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFF9AA3AF));
+        row.addView(tag, new LinearLayout.LayoutParams(-2, -2));
+        TextView text = new TextView(themed());
+        text.setText(value);
+        text.setTextSize(12f);
+        text.setTypeface(Typeface.MONOSPACE);
+        text.setTextDirection(View.TEXT_DIRECTION_LTR);
+        text.setTextAlignment(View.TEXT_ALIGNMENT_VIEW_START);
+        text.setMaxLines(1);
+        text.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        text.setTextColor(accent ? ACCENT : 0xFFEDEEF3);
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0, -2, 1f);
+        textParams.setMarginStart(dp(8));
+        row.addView(text, textParams);
+        card.addView(row, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    private void clearTaskCard() {
+        if (taskCardHost != null) {
+            taskCardHost.removeAllViews();
+            taskCardHost.setVisibility(View.GONE);
+        }
+    }
+
+    /** His yes, from the card: the same path as typing it, so the same validation runs. */
+    private void approveFromCard() {
+        if (busy.get() || loadingThread) return;
+        input.setText(getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_task_yes));
+        onSend();
+    }
+
+    private void dismissTaskCard() {
+        AssistantApproval.clear();
+        if (journal != null) journal.clear();
+        showTaskCard();
+    }
+
+    /**
+     * A bare "اكمل": show where the saved task stands. Nothing is written, nothing is sent to a
+     * provider, and a pending change still needs its own explicit yes.
+     */
+    private void resumeFromSavedState() {
+        AssistantTaskJournal.Entry entry = journal == null ? null : journal.read();
+        AssistantStatus.Kind kind = AssistantStatus.kindOf(busy.get(), entry == null ? null : entry.phase());
+        String answer;
+        switch (kind) {
+            case WAITING -> {
+                showTaskCard();
+                answer = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_continue_waiting,
+                        entry == null || entry.fileRel() == null ? "" : entry.fileRel());
+            }
+            case INTERRUPTED -> answer = getString(interruptedAnswer(entry),
+                    entry == null || entry.fileRel() == null ? "" : entry.fileRel());
+            case DONE -> {
+                showTaskCard();
+                answer = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_continue_done,
+                        entry == null || entry.fileRel() == null ? "" : entry.fileRel());
+            }
+            case RUNNING -> answer = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_status_running,
+                    workingStep != null && workingStep.getText() != null
+                            ? workingStep.getText().toString()
+                            : getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_working));
+            default -> answer = getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_continue_nothing);
+        }
+        recordTurn("assistant", answer, null);
+    }
+
+    /** Which of the three interrupted answers fits the file on disk right now. */
+    private int interruptedAnswer(AssistantTaskJournal.Entry entry) {
+        AssistantTaskJournal.Verdict verdict = AssistantTaskJournal.reconcile(entry);
+        return switch (verdict) {
+            case LANDED -> io.github.abdurazaaqmohammed.MPManager.R.string.studio_continue_interrupted_landed;
+            case UNCHANGED -> io.github.abdurazaaqmohammed.MPManager.R.string.studio_continue_interrupted_unchanged;
+            default -> io.github.abdurazaaqmohammed.MPManager.R.string.studio_continue_interrupted_different;
+        };
+    }
+
+    /** The answer to "what are you doing", from the app's own state, never from the model. */
+    private void answerStatusFromState() {
+        AssistantTaskJournal.Entry entry = journal == null ? null : journal.read();
+        AssistantStatus.Kind kind = AssistantStatus.kindOf(busy.get(), entry == null ? null : entry.phase());
+        String answer = switch (kind) {
+            case RUNNING -> getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_status_running,
+                    workingStep != null && workingStep.getText() != null
+                            ? workingStep.getText().toString()
+                            : getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_working));
+            case WAITING -> getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_status_waiting,
+                    entry == null || entry.fileRel() == null ? "" : entry.fileRel(),
+                    entry == null || entry.preview() == null ? "" : entry.preview());
+            case DONE -> getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_status_done,
+                    entry == null || entry.fileRel() == null ? "" : entry.fileRel());
+            case FAILED -> getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_status_failed,
+                    entry == null || entry.result() == null ? "" : entry.result());
+            case INTERRUPTED -> getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_status_interrupted,
+                    entry == null || entry.fileRel() == null ? "" : entry.fileRel());
+            default -> getString(io.github.abdurazaaqmohammed.MPManager.R.string.studio_status_idle);
+        };
+        recordTurn("assistant", answer, null);
+    }
+
+    /** Records a turn without drawing a bubble: the bubble is already on screen. */
+    private void recordTurnQuiet(String role, String text) {
+        turns.add(new AssistantThreadStore.Message(role, text, null));
+        flushThreadSnapshot();
+    }
+
+    /** A step that fits one line on a small screen: the tool, then the tail of the path. */
+    private static String compactStep(String step) {
+        if (step == null) return "";
+        String trimmed = step.trim();
+        if (trimmed.length() <= 44) return trimmed;
+        int space = trimmed.indexOf(' ');
+        String name = space > 0 ? trimmed.substring(0, space) : trimmed;
+        int slash = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'));
+        String tail = slash >= 0 && slash + 1 < trimmed.length() ? trimmed.substring(slash + 1) : trimmed;
+        if (tail.length() > 28) tail = "\u2026" + tail.substring(tail.length() - 27);
+        return name + " \u00b7 " + tail;
     }
 
     private String currentReviewIdentity() {
@@ -3580,7 +3979,7 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
         button.setId(io.github.abdurazaaqmohammed.MPManager.R.id.studio_assistant_search_review);
         button.setOnClickListener(v -> runMaintenanceSearch(identity, proposal));
         chat.addView(button, new LinearLayout.LayoutParams(-1, -2));
-        scroll.post(() -> scroll.scrollTo(0, chat.getBottom()));
+        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
     }
 
     private void runMaintenanceSearch(String identity, AssistantMaintenance.Suggestion proposal) {

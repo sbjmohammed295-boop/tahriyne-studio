@@ -19,4 +19,7 @@
     <item name="studio_assistant_search_review" type="id" />
     <item name="studio_assistant_apply_review" type="id" />
     <item name="studio_assistant_discard_review" type="id" />
+    <item name="studio_assistant_task_yes" type="id" />
+    <item name="studio_assistant_task_no" type="id" />
+    <item name="studio_assistant_task_dismiss" type="id" />
 </resources>
