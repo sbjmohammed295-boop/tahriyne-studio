@@ -125,7 +125,7 @@
     <string name="plugins_section">الإضافات</string>
     <string name="about_version">الإصدار %1$s</string>
     <string name="about_fork_credit">Tahriyne Studio نسخة متفرعة من MP Manager للمطور Abdurazaaq Mohammed (github.com/AbdurazaaqMohammed/MP-Manager)، بترخيص GNU GPL v3. جميع حقوق النشر الأصلية محفوظة.</string>
-    <string name="about_description">مدير ملفات مجاني بنظام الأجزاء المزدوجة، مصمم بـ Material Design لأندرويد مع التركيز على ملفات APK ليكون بديلاً مفتوح المصدر لـ MT Manager.</string>
+    <string name="about_description">مدير ملفات وأدوات APK: تفكيك، تعديل، إعادة بناء وتوقيع، مع مساعد ذكي يفهم المشروع اللي كتخدم عليه.</string>
     <string name="about_by_author">بواسطة %1$s</string>
     <string name="about_developer">المطوّر</string>
     <string name="about_developer_name">M.Tahriyne من المغرب</string>
@@ -204,7 +204,7 @@
     <item>@string/ftp_security_sftp</item>
 </string-array>
     <string name="screen_capture_permission_needed_for_color_picker">مطلوب إذن التقاط الشاشة لأداة اختيار الألوان</string>
-    <string name="tg">مناقشة تليجرام</string>
+    <string name="tg">قناة تلغرام</string>
     <string name="enter_name">أدخل الاسم</string>
     <string name="failed_to_create_folder">فشل إنشاء المجلد %1$s</string>
     <string name="failed_to_create_file">فشل إنشاء الملف %1$s</string>
@@ -1757,7 +1757,7 @@
     <string name="edpref_auto_complete_new_line_only_summary">إظهار الاقتراحات في بداية الأسطر البرمجية فقط لتقليل التشتيت</string>
     <string name="edpref_completion_on_enter">إدراج الاقتراح بالضغط على Enter</string>
     <string name="edpref_completion_on_enter_summary">إدراج الاقتراح المحدد تلقائياً عند الضغط على مفتاح Enter</string>
-    <string name="donate">تبرع</string>
+    <string name="donate">دعم التطوير</string>
     <string name="recycle_bin_reason_overwrite">مستبدل</string>
     <string name="recycle_bin_reason_delete">محذوف</string>
     <string name="recycle_bin_options">خيارات سلة المحذوفات</string>

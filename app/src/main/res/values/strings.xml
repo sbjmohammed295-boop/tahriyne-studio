@@ -141,7 +141,7 @@
     <string name="about">About</string>
     <string name="plugins_section">Plugins</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_description">Tahriyne Studio is a free dual pane, Material Design file manager and APK toolkit for Android.</string>
+    <string name="about_description">A file manager and APK toolkit: decompile, edit, rebuild and sign, with an AI assistant that knows the project you are working on.</string>
     <string name="about_fork_credit">Tahriyne Studio is a fork of MP Manager by Abdurazaaq Mohammed (github.com/AbdurazaaqMohammed/MP-Manager), used under the GNU GPL v3. All original copyright notices are kept.</string>
     <string name="about_by_author">by %1$s</string>
     <string name="about_developer">Developer</string>
@@ -224,7 +224,7 @@
         <item>@string/ftp_security_sftp</item>
     </string-array>
     <string name="screen_capture_permission_needed_for_color_picker">Screen capture permission needed for color picker</string>
-    <string name="tg">Telegram Discussion</string>
+    <string name="tg">Telegram channel</string>
     <string name="enter_name">Enter name</string>
     <string name="failed_to_create_folder">Failed to create folder %1$s</string>
     <string name="failed_to_create_file">Failed to create file %1$s</string>
@@ -2070,7 +2070,7 @@ Strings are sent to the external service you configured.</string>
     <string name="edpref_auto_complete_new_line_only_summary">Only trigger suggestions at line starts to prevent typing distraction</string>
     <string name="edpref_completion_on_enter">Apply Suggestion on Enter</string>
     <string name="edpref_completion_on_enter_summary">Select and insert completion candidate when pressing the Enter key</string>
-    <string name="donate">Donate</string>
+    <string name="donate">Support the developer</string>
     <string name="setup">Setup</string>
     <string name="recycle_bin">Recycle bin</string>
     <string name="ask">Ask</string>
