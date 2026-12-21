@@ -54,6 +54,11 @@ Some free AI services have referral program that can give me more free usage, yo
     * You have to download the program and complete onboarding (no charge) for me to get credits.
 * If the app gets more pull requests it may become eligible for the free [Claude for Open Source](https://claude.com/contact-sales/claude-for-oss) program
 
+## Known gaps
+
+- The About screen lists "sun.security for Android" under GPL-2.0, but `assets/GPL-2.0.txt` is not bundled, so that row opens with the licence name and its GitHub link and no licence text. Add the file to `app/src/main/assets/` in the next build. Present since 2.8, not caused by 2.8.3.
+- `assets/BSD-2-Clause.txt` is likewise absent; the only BSD-2-Clause row (svg-pan-zoom) has no licence file attached, so it is unaffected today.
+
 ## License
 
 MP Manager is licensed under the [GNU GPL v3](LICENSE).
