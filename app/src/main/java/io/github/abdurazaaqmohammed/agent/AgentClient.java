@@ -201,7 +201,46 @@ public final class AgentClient {
         }
     }
 
+    /** One free request at a time, and the moment the last one went out. */
+    private static final Object FREE_LOCK = new Object();
+    private static long lastFreeRequestAt;
+
     public JsonObject chat(JsonArray messages, JsonArray tools, int readTimeoutMs) throws Exception {
+        boolean free = ProviderRequestPolicy.isFreeProvider(baseUrl);
+        JsonArray effectiveTools = ProviderRequestPolicy.sendsTools(free) ? tools : null;
+        if (!free) return send(messages, effectiveTools, readTimeoutMs);
+        // A shared free endpoint: one request in flight, paced, and one retry when it asks us to wait.
+        synchronized (FREE_LOCK) {
+            int attempts = 0;
+            while (true) {
+                long wait = ProviderRequestPolicy.waitBeforeMs(true, System.currentTimeMillis(), lastFreeRequestAt);
+                if (wait > 0) sleep(wait);
+                try {
+                    JsonObject message = send(messages, effectiveTools, readTimeoutMs);
+                    lastFreeRequestAt = System.currentTimeMillis();
+                    return message;
+                } catch (HttpError error) {
+                    long delay = ProviderRequestPolicy.retryDelayMs(error.status, error.retryAfter, error.body);
+                    if (delay < 0 || !ProviderRequestPolicy.retriesOnce(attempts)) throw error;
+                    lastFreeRequestAt = System.currentTimeMillis() + delay;
+                    attempts++;
+                    sleep(delay);
+                }
+            }
+        }
+    }
+
+    /** Sleeps without losing the interrupt that a Stop sends. */
+    private static void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** The request body as it will be sent. Package-private so a test can read it without a network. */
+    JsonObject buildBody(JsonArray messages, JsonArray tools) {
         JsonObject body = new JsonObject();
         body.addProperty("model", model);
         body.add("messages", messages);
@@ -209,6 +248,11 @@ public final class AgentClient {
             body.add("tools", tools);
             body.addProperty("tool_choice", "auto");
         }
+        return body;
+    }
+
+    private JsonObject send(JsonArray messages, JsonArray tools, int readTimeoutMs) throws Exception {
+        JsonObject body = buildBody(messages, tools);
         HttpURLConnection c = (HttpURLConnection) new URL(baseUrl + "/chat/completions").openConnection();
         c.setConnectTimeout(30000);
         c.setReadTimeout(readTimeoutMs);
