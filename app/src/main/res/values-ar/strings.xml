@@ -3146,7 +3146,7 @@
     <string name="agent_working_step">جارٍ العمل… · %1$s</string>
     <string name="agent_project_ready">المشروع جاهز: %1$s (%2$d ملفاً، %3$.1f ثانية)</string>
     <string name="agent_tools_unavailable">الأدوات غير متاحة في هذه الجولة، فهذا جواب عادي.</string>
-    <string name="agent_tools_refused">هذا النموذج رفض قائمة الأدوات، فهذا الجواب بدون أدوات.</string>
+    <string name="agent_tools_refused">هاد الموديل رفض قائمة الأدوات، عليه هاد الجواب بلا أدوات. هاد الرفض من فلتر الموديل بوحدو، ماشي قيد فالتطبيق: بدّل لموديل آخر من «مزودي الذكاء الاصطناعي» وعاود.</string>
     <string name="studio_editor_title">المحرّر</string>
     <string name="studio_editor_tool_sub">قطع ودمج الفيديوهات فملف واحد</string>
     <string name="studio_editor_pick_title">اختار المقاطع</string>
@@ -3197,5 +3197,6 @@
     <string name="agent_log_open">حل نشاط المساعد</string>
     <string name="agent_log_channel">نشاط المساعد</string>
     <string name="agent_local_model_missing">الموديل المحلي مازال ما تنزّلش. نزّلو من شاشة موديلات MedBack، ولا رجّع MedBack للمزوّد على الإنترنت.</string>
+    <string name="antisplit_unsigned">الدمج كمل ولكن الملف ما توقّعش، تحفظ باسم %1$s وما غاديش يتثبت حتى يتوقّع. ختار المفتاح ديالك من إعدادات التوقيع وعاود وقّعو.</string>
 </resources>
 

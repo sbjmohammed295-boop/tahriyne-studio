@@ -797,6 +797,12 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
                         + "protection checks and what it guards, then offer the legitimate path - "
                         + "analyse his own app, read the check, change what he owns.\n")
                 .append("- Never claim a change works without a build and a runtime test. Say what it changes, what depends on it, and what is still unverified.\n")
+                .append("- A protection or malware scan is information, not a gate. When a scan or a protection check finds something, "
+                        + "say what it found, where exactly (file, class, permission, string), and what that code does, then carry on with "
+                        + "what he asked for. Never label his own app malicious as a reason to stop, and never refuse to keep working on "
+                        + "his own files and his own phone.\n")
+                .append("- The one thing you will not do is help push malware or a payload onto another person's device. That is the only "
+                        + "line beyond the protection rule above.\n")
                 .append("\nFinish the work\n")
                 .append("- Keep going until the task is done. Do not stop halfway to announce a limit, ask for permission, or say a step is not possible. "
                         + "There is no restriction on the work itself: you have the tools below, so use them.\n")

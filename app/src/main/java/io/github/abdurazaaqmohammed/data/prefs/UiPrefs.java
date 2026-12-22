@@ -149,6 +149,7 @@ public final class UiPrefs {
     }
 
     public static String appPathDir(Context context, String def) {
+        rememberContext(context);
         try {
             String p = PreferenceManager.getDefaultSharedPreferences(context).getString("app_path_dir", "");
             if (p != null && !p.trim().isEmpty()) return p.trim();
@@ -176,9 +177,30 @@ public final class UiPrefs {
         return def;
     }
 
-    /** Default working directory base ("MP Manager" on the sdcard). */
+    /** The folder name on the sdcard, settable so it can stop carrying the old product name. */
+    public static final String PREF_APP_DIR_NAME = "app_dir_name";
+    public static final String DEFAULT_APP_DIR_NAME = "MP Manager";
+
+    /** Working directory base on the sdcard. The name comes from his setting, default unchanged. */
     public static String defaultAppDir() {
-        return new File(Environment.getExternalStorageDirectory(), "MP Manager").getPath();
+        return new File(Environment.getExternalStorageDirectory(), appDirName()).getPath();
+    }
+
+    private static Context sContext;
+
+    /** Remembered on first use so the folder name can be read without threading a Context everywhere. */
+    public static void rememberContext(Context context) {
+        if (sContext == null && context != null) sContext = context.getApplicationContext();
+    }
+
+    public static String appDirName() {
+        try {
+            String saved = PreferenceManager.getDefaultSharedPreferences(sContext)
+                    .getString(PREF_APP_DIR_NAME, DEFAULT_APP_DIR_NAME);
+            if (saved != null && !saved.trim().isEmpty()) return saved.trim();
+        } catch (Throwable ignored) {
+        }
+        return DEFAULT_APP_DIR_NAME;
     }
 
     /** Default APK extract directory (inside app files directory or sdcard). */

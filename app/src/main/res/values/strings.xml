@@ -3235,7 +3235,7 @@ The stub application is replaced with the real one found in the dump and all inj
     <string name="agent_working_step">Working… · %1$s</string>
     <string name="agent_project_ready">project ready: %1$s (%2$d files, %3$.1f s)</string>
     <string name="agent_tools_unavailable">Tools are unavailable this turn, so this is a plain answer.</string>
-    <string name="agent_tools_refused">This model refused the tool list, so this answer comes without tools.</string>
+    <string name="agent_tools_refused">This model refused the tool list, so this answer comes without tools. That refusal comes from the model itself, not from the app: switch to another model in AI providers and models and try again.</string>
     <string name="studio_editor_title">Editor</string>
     <string name="studio_editor_tool_sub">Cut and join your videos into one file</string>
     <string name="studio_editor_pick_title">Pick your clips</string>
@@ -3286,5 +3286,6 @@ The stub application is replaced with the real one found in the dump and all inj
     <string name="agent_log_open">Open assistant activity</string>
     <string name="agent_log_channel">Assistant activity</string>
     <string name="agent_local_model_missing">The on-device model is not ready. Download it from the MedBack model screen, or switch MedBack back to the online provider.</string>
+    <string name="antisplit_unsigned">The merge finished but the file could not be signed, so it was kept as %1$s and will not install until it is signed. Pick your own key in the signature settings and sign it again.</string>
 </resources>
 

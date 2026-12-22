@@ -323,8 +323,33 @@ public class FileUtils {
         }
         synchronized (DEBUG_KEYSTORE_LOCK) {
             if (!destinationFile.exists() || !isDebugKeystoreValid(destinationFile)) {
-                try (InputStream is = context.getAssets().open("debug.keystore")) {
-                    copyFile(is, destinationFile);
+                // The bundled default key, by whichever name this build ships it under. It used to
+                // be looked up only as "debug.keystore"; the asset here was called "keystore", so
+                // every default signing attempt failed with "debug keystore" and left the APK
+                // unsigned. Both names are tried now, and a bad copy is never left in place.
+                String[] names = {"debug.keystore", "keystore"};
+                for (String name : names) {
+                    if (isDebugKeystoreValid(destinationFile)) break;
+                    try (InputStream is = context.getAssets().open(name)) {
+                        File staged = new File(destinationFile.getPath() + ".staged");
+                        copyFile(is, staged);
+                        if (isDebugKeystoreValid(staged)) {
+                            if (destinationFile.exists()) destinationFile.delete();
+                            if (!staged.renameTo(destinationFile)) {
+                                copyFile(new FileInputStream(staged), destinationFile);
+                                staged.delete();
+                            }
+                        } else {
+                            staged.delete();
+                        }
+                    } catch (Exception ignored) {
+                        // Try the next name, and say something useful if none works.
+                    }
+                }
+                if (!isDebugKeystoreValid(destinationFile)) {
+                    if (destinationFile.exists()) destinationFile.delete();
+                    throw new IOException("the default signing key is missing from this build (looked for "
+                            + String.join(", ", names) + ")");
                 }
             }
             if (destinationFile.isFile()) {

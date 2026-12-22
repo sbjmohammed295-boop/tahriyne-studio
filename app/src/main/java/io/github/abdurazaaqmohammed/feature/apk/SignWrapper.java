@@ -122,13 +122,20 @@ public class SignWrapper {
 
     public static void requireAuth(AppCompatActivity activity, SignKeyCallback callback, Runnable onAbandoned) {
         SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(activity);
-        String keyPath;
-        try {
-            keyPath = prefs.getString("keyPath", FileUtils.getDebugKeystore(activity).getPath());
-        } catch (IOException e) {
-            Extensions.showMessage(activity, activity.getString(R.string.sig_default_key_failed, String.valueOf(e.getMessage())));
-            onAbandoned.run();
-            return;
+        // The stored path first. This used to be one expression whose default argument built the
+        // debug keystore eagerly, so a missing default key failed signing even when he had already
+        // chosen his own key.
+        String keyPath = prefs.getString("keyPath", "");
+        if (TextUtils.isEmpty(keyPath)) {
+            try {
+                keyPath = FileUtils.getDebugKeystore(activity).getPath();
+            } catch (IOException e) {
+                // No default key: offer his own keys instead of leaving the APK unsigned.
+                Extensions.showMessage(activity, activity.getString(R.string.sig_default_key_failed, String.valueOf(e.getMessage())));
+                io.github.abdurazaaqmohammed.ui.main.SignatureKeyDialog.show(activity);
+                onAbandoned.run();
+                return;
+            }
         }
         File keyFile = new File(keyPath);
         boolean v1 = prefs.getBoolean("v1", true);

@@ -497,6 +497,15 @@ public class MergeUtil {
                                         new ErrorUtil(context).showError(e);
                                     }
                                 });
+                            }, () -> {
+                                // Signing was abandoned: say so with the real reason and do not let an
+                                // unsigned file sit there looking like a finished merge.
+                                File unsigned = new File(outputFile.getParentFile(),
+                                        outputFile.getName().replaceFirst("(?i)\\.apk$", "") + "-unsigned.apk");
+                                boolean renamed = outputFile.renameTo(unsigned);
+                                final String name = renamed ? unsigned.getName() : outputFile.getName();
+                                context.handler.post(() -> Extensions.showMessage(context,
+                                        context.getString(R.string.antisplit_unsigned, name)));
                             }));
                         } else {
                             context.handler.post(() -> {

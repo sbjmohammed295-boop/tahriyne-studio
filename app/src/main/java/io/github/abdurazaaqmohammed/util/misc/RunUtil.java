@@ -47,7 +47,8 @@ public class RunUtil {
                 } else {
                     AppExecutors.runOnUiIfAlive(context, runnable);
                 }
-            } catch (Exception e) {
+            } catch (Throwable e) {
+                // Throwable, not Exception: an Error used to end the work with the dialog gone and no message at all.
                 AppExecutors.runOnUiIfAlive(context, () -> new ErrorUtil(context).showError(e));
             }
         });
@@ -66,7 +67,8 @@ public class RunUtil {
                     if (handler != null) handler.post(notifyUi);
                     else AppExecutors.runOnUiIfAlive(context, notifyUi);
                 }
-            } catch (Exception e) {
+            } catch (Throwable e) {
+                // Throwable, not Exception: an Error used to end the work with the dialog gone and no message at all.
                 AppExecutors.runOnUiIfAlive(context, () -> new ErrorUtil(context).showError(e));
             }
         });
@@ -84,7 +86,8 @@ public class RunUtil {
                         AppExecutors.runOnUiIfAlive(context, doAfter);
                     }
                 }
-            } catch (Exception e) {
+            } catch (Throwable e) {
+                // Throwable, not Exception: an Error used to end the work with the dialog gone and no message at all.
                 AppExecutors.runOnUiIfAlive(context, () -> new ErrorUtil(context).showError(e));
             }
         });
