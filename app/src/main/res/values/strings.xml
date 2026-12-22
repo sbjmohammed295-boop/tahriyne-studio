@@ -142,7 +142,7 @@
     <string name="plugins_section">Plugins</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_description">A file manager and APK toolkit: decompile, edit, rebuild and sign, with an AI assistant that knows the project you are working on.</string>
-    <string name="about_fork_credit">Tahriyne Studio is a fork of MP Manager by Abdurazaaq Mohammed (github.com/AbdurazaaqMohammed/MP-Manager), used under the GNU GPL v3. All original copyright notices are kept.</string>
+    <string name="about_fork_credit">Tahriyne Studio is built partly on open-source code by Abdurazaaq Mohammed and other authors, used under the GNU GPL v3 and other licences. All original copyright notices are kept, and the full licence and the list of open-source projects are on the About screen.</string>
     <string name="about_by_author">by %1$s</string>
     <string name="about_developer">Developer</string>
     <string name="about_developer_name">M.Tahriyne من المغرب</string>

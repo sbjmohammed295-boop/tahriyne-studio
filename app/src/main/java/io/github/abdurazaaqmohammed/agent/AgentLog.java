@@ -26,7 +26,7 @@ public final class AgentLog {
             String stamp = new SimpleDateFormat("yyyy-MM-dd_HH-mm-ss", Locale.US).format(new Date());
             File out = new File(AppLogs.getLogsDir(), "ai_" + tag + "_" + stamp + ".txt");
             try (FileWriter fw = new FileWriter(out, false)) {
-                fw.write("MP Manager assistant\n");
+                fw.write("Tahriyne Studio assistant\n");
                 fw.write(new Date().toString());
                 fw.write("\nkind ");
                 fw.write(tag);

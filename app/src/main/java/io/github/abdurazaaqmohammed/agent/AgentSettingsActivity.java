@@ -63,6 +63,30 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
         key = edit(col, "API key (stored on this device only)", AgentStore.prefs(this).getString(AgentStore.P_KEY, ""));
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
 
+        button(col, "Use a free no-key model for tool work (Pollinations)", v -> {
+            ProviderCatalog.Provider free = ProviderCatalog.byId("pollinations");
+            if (free == null) return;
+            rememberCurrentProvider();
+            AgentStore.Provider saved = AgentStore.provider(this, free.id);
+            AgentStore.setCurrentProvider(this, free.id);
+            url.setText(saved != null && !saved.url.isEmpty() ? saved.url : free.baseUrl);
+            key.setText("");
+            String model = saved != null && !saved.model.isEmpty() ? saved.model : free.defaultModel;
+            if (model != null && !model.isEmpty()) {
+                boolean have = false;
+                for (AgentStore.Entry e : models) if (e.id.equals(model)) have = true;
+                if (!have) {
+                    AgentStore.Entry entry = new AgentStore.Entry();
+                    entry.id = model;
+                    models.add(entry);
+                }
+                for (AgentStore.Entry e : models) e.selected = e.id.equals(model);
+                AgentStore.save(this, models);
+                AgentStore.prefs(this).edit().putString(AgentStore.P_MODEL, model).apply();
+            }
+            setStatus("Free provider set: " + free.label + ", no key. It allows one reply every 45 seconds.");
+            render();
+        });
         button(col, "MedBack model on this phone (offline)", v -> startActivity(
                 new android.content.Intent(this, io.github.abdurazaaqmohammed.medback.MedBackModelActivity.class)));
         CheckBox engine = new CheckBox(this);
@@ -260,6 +284,20 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
         render();
     }
 
+    /**
+     * A model small enough that multi-step tool work will break halfway: named, so he is not left
+     * wondering why the assistant stopped. The choice stays his.
+     */
+    private static String smallModelNote(String id) {
+        if (id == null) return "";
+        String lower = id.toLowerCase(java.util.Locale.ROOT);
+        String[] small = {"0.5b", "0.8b", "1b", "1.2b", "1.5b", "2b", "3b", "tiny", "mini-", "-mini", "nano"};
+        for (String marker : small) {
+            if (lower.contains(marker)) return "  -  too small for multi-step tool work";
+        }
+        return "";
+    }
+
     private void render() {
         list.removeAllViews();
         String f = filter.getText().toString().trim().toLowerCase();
@@ -271,7 +309,8 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
             if (freeOnly != null && freeOnly.isChecked() && !ModelNames.isFree(e.id, providerIsFree)) continue;
             if (++shown > 400) break;
             CheckBox cb = new CheckBox(this);
-            String label = e.id + (e.status == AgentStore.ST_FAIL && !e.error.isEmpty() ? "\n" + e.error : "");
+            String label = e.id + smallModelNote(e.id)
+                    + (e.status == AgentStore.ST_FAIL && !e.error.isEmpty() ? "\n" + e.error : "");
             cb.setText(label);
             cb.setTextSize(13f);
             cb.setChecked(e.selected);
