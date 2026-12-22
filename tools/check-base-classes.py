@@ -17,6 +17,11 @@ KNOWN_EXTRA = {
     "Lio/github/abdurazaaqmohammed/agent/ProviderRequestPolicy;",
 }
 
+# Whole packages added on purpose. A new file in one of these is expected; anything else is drift.
+KNOWN_EXTRA_PACKAGES = (
+    "Lio/github/abdurazaaqmohammed/medback/",
+)
+
 
 def dex_classes(data):
     if data[:4] != b"dex\n":
@@ -52,6 +57,12 @@ def apk_classes(path):
     return out
 
 
+def is_declared_addition(name):
+    if name in KNOWN_EXTRA:
+        return True
+    return any(name.startswith(pkg) for pkg in KNOWN_EXTRA_PACKAGES)
+
+
 def is_compiler_generated(name):
     """Lambdas and anonymous classes are compiler output: their count moves with any edit."""
     return "$$ExternalSyntheticLambda" in name or "$ExternalSynthetic" in name
@@ -72,8 +83,8 @@ def main(argv):
     with open(baseline_path, encoding="utf-8") as handle:
         baseline = {line.strip() for line in handle if line.strip()}
     gone = sorted(name for name in baseline - current if not is_compiler_generated(name))
-    added = sorted(name for name in current - baseline - KNOWN_EXTRA
-                   if not is_compiler_generated(name))
+    added = sorted(name for name in current - baseline
+                   if not is_compiler_generated(name) and not is_declared_addition(name))
     unexpected_known = sorted(current - baseline - set(added))
     print("baseline %d, built %d" % (len(baseline), len(current)))
     print("known additions present: %d" % len(unexpected_known))
@@ -84,7 +95,7 @@ def main(argv):
     for name in added:
         print("  + unexpected:", name)
     if gone or added:
-        print("BASE DRIFT: the 2.8 base changed outside the known four classes")
+        print("BASE DRIFT: the 2.8 base changed outside the declared additions")
         return 1
     print("base matches his 2.8 APK plus the known additions listed above")
     return 0
