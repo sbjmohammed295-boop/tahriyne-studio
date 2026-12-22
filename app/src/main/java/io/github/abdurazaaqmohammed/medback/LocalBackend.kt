@@ -13,7 +13,7 @@ import java.io.File
  * the small bridge in cpp/medback_llama.cpp. When the library is not in the build, [available] says
  * so and nothing pretends to run a model.</p>
  */
-class LocalBackend(
+class LocalBackend @JvmOverloads constructor(
     private val model: MedBackModel,
     private val modelFile: File,
     private val nCtx: Int = 2048,

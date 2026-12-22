@@ -19,10 +19,20 @@ class MedBackLoop(
     private val maxTokens: Int = 1024,
 ) {
 
+    /** Java-friendly constructor: the app's chat screen is Java and should not juggle Kotlin lambdas. */
+    constructor(
+        backend: MedBackBackend,
+        tools: List<MedBackTool>,
+        executor: java.util.function.Function<MedBackToolCall, String>,
+        maxSteps: Int,
+        audit: MedBackAudit?,
+    ) : this(backend, tools, { call -> executor.apply(call) }, maxSteps, audit)
+
     data class Step(val tool: String, val argumentsJson: String, val result: String)
 
     data class Run(val answer: String, val steps: List<Step>, val turns: Int, val stopped: Boolean)
 
+    @JvmOverloads
     fun run(
         systemPrompt: String,
         history: List<MedBackMessage>,

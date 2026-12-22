@@ -2438,6 +2438,161 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
     /** A tool result that fits is passed whole; a longer one is windowed with the next call named. */
     private static final int MAX_TOOL_RESULT_CHARS = 24000;
 
+    /**
+     * One turn through MedBack: the same prompt, the same tools, the same rows on screen, and the
+     * loop that will also carry the on-device model. Anything it cannot do falls back to telling
+     * him, never to a silent answer.
+     */
+    private void runMedBackTurn(AgentClient client, JsonArray request, JsonArray tools, String reviewIdentity) throws Exception {
+        java.util.List<io.github.abdurazaaqmohammed.medback.MedBackMessage> history = new java.util.ArrayList<>();
+        String system = "";
+        for (int i = 0; i < request.size(); i++) {
+            var message = request.get(i).getAsJsonObject();
+            String role = message.has("role") && !message.get("role").isJsonNull()
+                    ? message.get("role").getAsString() : "user";
+            String content = message.has("content") && message.get("content").isJsonPrimitive()
+                    ? message.get("content").getAsString() : "";
+            if (i == 0 && "system".equals(role)) {
+                system = content;
+                continue;
+            }
+            history.add(new io.github.abdurazaaqmohammed.medback.MedBackMessage(role, content));
+        }
+        java.util.List<io.github.abdurazaaqmohammed.medback.MedBackTool> catalog = new java.util.ArrayList<>();
+        if (tools != null) {
+            for (var element : tools) {
+                var function = element.getAsJsonObject().getAsJsonObject("function");
+                if (function == null || !function.has("name")) continue;
+                String description = function.has("description") ? function.get("description").getAsString() : "";
+                catalog.add(new io.github.abdurazaaqmohammed.medback.MedBackTool(
+                        function.get("name").getAsString(), description, medBackParams(function)));
+            }
+        }
+        final io.github.abdurazaaqmohammed.medback.MedBackBackend backend;
+        if (io.github.abdurazaaqmohammed.medback.MedBackEngine.INSTANCE.usesLocalModel(prefs())) {
+            var local = medBackLocalBackend();
+            if (local == null) {
+                final String missing = getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_local_model_missing);
+                ui.post(() -> {
+                    if (isAdded()) addTool(missing);
+                });
+                hideWorking();
+                return;
+            }
+            backend = local;
+        } else {
+            backend = io.github.abdurazaaqmohammed.medback.RemoteBackend.Companion.hosted(client, selectedModel());
+        }
+        var audit = new io.github.abdurazaaqmohammed.medback.MedBackAudit(
+                new java.io.File(requireContext().getFilesDir(), "medback/audit.jsonl"));
+        var engine = new io.github.abdurazaaqmohammed.medback.MedBackLoop(
+                backend,
+                catalog,
+                (io.github.abdurazaaqmohammed.medback.MedBackToolCall call) -> {
+                    try {
+                        var args = com.google.gson.JsonParser.parseString(
+                                call.getArgumentsJson().isEmpty() ? "{}" : call.getArgumentsJson()).getAsJsonObject();
+                        String result = firstText(registry.call(call.getName(), args));
+                        rememberProject(result);
+                        return result.length() > MAX_TOOL_RESULT_CHARS ? windowToolResult(result) : result;
+                    } catch (Throwable error) {
+                        ActionGuard.failed(requireContext(), "tool " + call.getName(), error);
+                        return "tool failed: " + error;
+                    }
+                },
+                MAX_TOOL_ROUNDS,
+                audit);
+        final String systemPrompt = system;
+        io.github.abdurazaaqmohammed.medback.MedBackLoop.Run run;
+        try {
+            run = engine.run(systemPrompt, history, null, (call, result) -> {
+                final String step = call.getName();
+                final boolean ok = !result.startsWith("tool failed:");
+                showWorking(getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_working_step, step));
+                ui.post(() -> {
+                    if (!isAdded()) return;
+                    var row = addToolRow(step);
+                    if (row != null) row.finish(ok, result);
+                });
+                return kotlin.Unit.INSTANCE;
+            });
+        } catch (Throwable error) {
+            hideWorking();
+            if (cancelled) throw new Cancelled();
+            ActionGuard.failed(requireContext(), "MedBack turn", error);
+            var detail = io.github.abdurazaaqmohammed.agent.AgentErrors.read(client.getBaseUrl(), error);
+            rememberFailure(detail, error);
+            showFailure(detail);
+            throw new FailureShown();
+        }
+        hideWorking();
+        if (run.getStopped()) {
+            final String capped = getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_tool_limit,
+                    run.getSteps().isEmpty() ? "" : run.getSteps().get(run.getSteps().size() - 1).getTool(),
+                    MAX_TOOL_ROUNDS);
+            ui.post(() -> {
+                if (isAdded()) addTool(capped);
+            });
+        }
+        String answer = clean(run.getAnswer());
+        if (answer.isEmpty()) return;
+        ui.post(() -> {
+            if (getView() == null || !isAdded()) return;
+            var suggestion = reviewIdentity == null ? null : AssistantMaintenance.parse(answer);
+            if (suggestion != null) offerMaintenanceSearch(reviewIdentity, suggestion);
+            else recordTurn("assistant", answer, null);
+        });
+    }
+
+    /** The argument names a tool takes, as a compact list the text protocol can afford. */
+    private static String medBackParams(com.google.gson.JsonObject function) {
+        try {
+            var parameters = function.getAsJsonObject("parameters");
+            if (parameters == null) return "";
+            var properties = parameters.getAsJsonObject("properties");
+            if (properties == null || properties.size() == 0) return "";
+            var names = new java.util.ArrayList<String>();
+            for (var key : properties.keySet()) names.add(key);
+            return String.join(", ", names);
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    /** The on-device model, loaded per turn; null when it is not downloaded or cannot load. */
+    private io.github.abdurazaaqmohammed.medback.LocalBackend medBackLocalBackend() {
+        try {
+            var catalog = io.github.abdurazaaqmohammed.medback.MedBackCatalog.INSTANCE;
+            var store = io.github.abdurazaaqmohammed.medback.MedBackDownloads.Companion.storeFor(requireContext());
+            var model = catalog.byId(prefs().getString(
+                    io.github.abdurazaaqmohammed.medback.MedBackEngine.PREF_LOCAL_MODEL,
+                    catalog.getQWEN_08B().getId()));
+            if (model == null) model = catalog.getQWEN_08B();
+            var local = new io.github.abdurazaaqmohammed.medback.LocalBackend(model, store.file(model));
+            String problem = local.load();
+            if (problem != null) {
+                AgentLog.logThrowable(requireContext(), "local model", new IllegalStateException(problem));
+                return null;
+            }
+            return local;
+        } catch (Throwable error) {
+            ActionGuard.failed(requireContext(), "local model", error);
+            return null;
+        }
+    }
+
+    /** The same windowing the old loop uses, so a long tool result is named and not silently cut. */
+    private static String windowToolResult(String result) {
+        int cut = result.lastIndexOf('\n', MAX_TOOL_RESULT_CHARS);
+        if (cut < MAX_TOOL_RESULT_CHARS / 2) cut = MAX_TOOL_RESULT_CHARS;
+        int totalLines = TextWindow.lineCount(result);
+        int keptLines = TextWindow.lineCount(result.substring(0, cut));
+        return result.substring(0, cut)
+                + "\n[result windowed: lines 1-" + keptLines + " of " + totalLines
+                + ". Nothing was hidden from you on purpose: read the rest with a narrower request "
+                + "and do not judge or change anything until you have the lines you need.]";
+    }
+
     private void loop(AgentClient client, JsonArray request, String reviewIdentity) throws Exception {
         JsonArray tools = null;
         if (registry != null) {
@@ -2446,6 +2601,13 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             } catch (Throwable error) {
                 ActionGuard.failed(requireContext(), "tool list", error);
             }
+        }
+        // Which loop answers this turn. A free provider keeps the old path exactly as it is; a
+        // keyed provider or the on-device model goes through MedBack. The setting is
+        // medback_engine, on by default, and turning it off restores the old loop for every route.
+        if (io.github.abdurazaaqmohammed.medback.MedBackEngine.INSTANCE.usesNewLoop(prefs(), client.getBaseUrl())) {
+            runMedBackTurn(client, request, tools, reviewIdentity);
+            return;
         }
         if (tools == null || tools.size() == 0) {
             final String note = getString(io.github.abdurazaaqmohammed.MPManager.R.string.agent_tools_unavailable);

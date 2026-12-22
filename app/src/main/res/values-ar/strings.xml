@@ -3196,5 +3196,6 @@
     <string name="agent_log_close">وقف وسدّ</string>
     <string name="agent_log_open">حل نشاط المساعد</string>
     <string name="agent_log_channel">نشاط المساعد</string>
+    <string name="agent_local_model_missing">الموديل المحلي مازال ما تنزّلش. نزّلو من شاشة موديلات MedBack، ولا رجّع MedBack للمزوّد على الإنترنت.</string>
 </resources>
 

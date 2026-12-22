@@ -63,6 +63,14 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
         key = edit(col, "API key (stored on this device only)", AgentStore.prefs(this).getString(AgentStore.P_KEY, ""));
         key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
 
+        button(col, "MedBack model on this phone (offline)", v -> startActivity(
+                new android.content.Intent(this, io.github.abdurazaaqmohammed.medback.MedBackModelActivity.class)));
+        CheckBox engine = new CheckBox(this);
+        engine.setText("MedBack engine (new loop; free providers keep the old one)");
+        engine.setChecked(io.github.abdurazaaqmohammed.medback.MedBackEngine.INSTANCE.enabled(AgentStore.prefs(this)));
+        engine.setOnCheckedChangeListener((v, checked) ->
+                io.github.abdurazaaqmohammed.medback.MedBackEngine.INSTANCE.setEnabled(AgentStore.prefs(this), checked));
+        col.addView(engine);
         button(col, "Choose a provider (free, no key / with key)", v -> pickPreset());
         button(col, "Fetch models", v -> fetch());
         button(col, "Test selected models (all if none selected)", v -> testAll());

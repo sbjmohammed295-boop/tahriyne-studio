@@ -248,6 +248,10 @@
             android:exported="false">
         </activity>
         <activity
+            android:name="io.github.abdurazaaqmohammed.medback.MedBackModelActivity"
+            android:theme="@style/Theme.Material3.DayNight.NoActionBar"
+            android:exported="false" />
+        <activity
             android:theme="@style/Theme.Material3.DayNight.NoActionBar"
             android:name="io.github.abdurazaaqmohammed.agent.AgentSettingsActivity"
             android:windowSoftInputMode="adjustResize"
