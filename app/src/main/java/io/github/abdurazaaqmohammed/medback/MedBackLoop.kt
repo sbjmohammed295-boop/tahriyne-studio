@@ -48,14 +48,22 @@ class MedBackLoop(
 
         while (turns < maxSteps) {
             turns++
+            // The conversation is checked against the protocol before every request: a tool result
+            // with no call id is a bug here, and it should stop the turn, not become a provider 400.
+            if (backend.supportsNativeTools) MedBackWire.validate(messages)
             // A copy: a backend that keeps the request must not see the messages this loop adds later.
             val reply = backend.chat(MedBackRequest(systemPrompt, messages.toList(), tools, maxTokens), onToken)
             lastText = reply.text
             val native = backend.supportsNativeTools && reply.toolCalls.isNotEmpty()
             val calls: List<MedBackToolCall>
             if (native) {
-                calls = reply.toolCalls
-                if (reply.text.isNotBlank()) messages.add(MedBackMessage.assistant(reply.text))
+                // Every call needs an id before it can be answered: the provider normally sends
+                // one, and when it does not, the id is made here and travels back in the assistant
+                // turn below, so the tool results that follow always have something to point at.
+                calls = withIds(reply.toolCalls, turns)
+                // The assistant turn is recorded with its calls, not just its text: the request
+                // that follows carries it back, and a tool result without it answers nothing.
+                messages.add(MedBackMessage.assistantWithCalls(reply.text, calls))
             } else {
                 when (val turn = MedBackProtocol.parse(reply.text, known)) {
                     is MedBackProtocol.Turn.Prose -> return Run(turn.text, steps, turns, false)
@@ -87,9 +95,37 @@ class MedBackLoop(
                 audit?.record(call.name, call.argumentsJson, result)
                 steps.add(Step(call.name, call.argumentsJson, result))
                 onTool?.invoke(call, result)
-                messages.add(MedBackMessage.tool(call.name, result))
+                if (native) {
+                    messages.add(MedBackMessage.tool(call.name, result, call.id))
+                } else {
+                    // No native protocol on this backend: the result goes back as context, never as
+                    // a "tool" message with no id to answer.
+                    messages.add(MedBackMessage.user("result of " + call.name + ":\n" + result))
+                }
             }
         }
         return Run(lastText.trim(), steps, turns, true)
+    }
+
+    private companion object {
+        /**
+         * One id per call, unique inside the turn: the provider's own when it sent one, a generated
+         * one otherwise, and a suffix when a provider repeats an id (which would make two results
+         * point at the same call).
+         */
+        fun withIds(calls: List<MedBackToolCall>, turn: Int): List<MedBackToolCall> {
+            val used = HashSet<String>()
+            val out = ArrayList<MedBackToolCall>(calls.size)
+            for ((index, call) in calls.withIndex()) {
+                var id = call.id?.takeIf { it.isNotBlank() } ?: "call_" + turn + "_" + (index + 1)
+                if (!used.add(id)) {
+                    var suffix = 2
+                    while (!used.add(id + "_" + suffix)) suffix++
+                    id = id + "_" + suffix
+                }
+                out.add(call.withId(id))
+            }
+            return out
+        }
     }
 }

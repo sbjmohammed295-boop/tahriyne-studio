@@ -46,6 +46,10 @@ class RemoteBackend(
         get() = if (ProviderRequestPolicy.isFreeProvider(baseUrl)) 8_192 else 32_768
 
     override fun chat(request: MedBackRequest, onToken: ((String) -> Unit)?): MedBackReply {
+        val nativeTools = supportsNativeTools
+        // The rules are checked here, once, before a single byte goes out: a tool message without
+        // its call id is a bug in this app, not something to discover from a provider's 400.
+        if (nativeTools) MedBackWire.validate(request.messages)
         val messages = JsonArray()
         if (request.systemPrompt.isNotBlank()) {
             messages.add(JsonObject().apply {
@@ -55,8 +59,21 @@ class RemoteBackend(
         }
         for (message in request.messages) {
             messages.add(JsonObject().apply {
-                addProperty("role", message.role)
+                if (!nativeTools && message.role == MedBackMessage.TOOL) {
+                    // Without the native protocol there is no tool_call_id to answer, and a bare
+                    // "tool" message is either refused or silently mis-associated. Send the result
+                    // as plain context instead, the same shape the on-device model sees.
+                    addProperty("role", MedBackMessage.USER)
+                } else {
+                    addProperty("role", message.role)
+                }
                 addProperty("content", message.content)
+                if (nativeTools && message.toolCalls.isNotEmpty()) {
+                    add("tool_calls", openAiCalls(message.toolCalls))
+                }
+                if (nativeTools && message.role == MedBackMessage.TOOL) {
+                    addProperty("tool_call_id", message.toolCallId)
+                }
             })
         }
         val tools = if (supportsNativeTools && request.tools.isNotEmpty()) openAiTools(request.tools) else null
@@ -64,6 +81,22 @@ class RemoteBackend(
         val reply = parse(message)
         if (onToken != null && reply.text.isNotEmpty()) onToken(reply.text)
         return reply
+    }
+
+    /** The assistant's calls in the shape an OpenAI-compatible endpoint expects. */
+    fun openAiCalls(calls: List<MedBackToolCall>): JsonArray {
+        val array = JsonArray()
+        for (call in calls) {
+            array.add(JsonObject().apply {
+                addProperty("id", call.id)
+                addProperty("type", "function")
+                add("function", JsonObject().apply {
+                    addProperty("name", call.name)
+                    addProperty("arguments", call.argumentsJson)
+                })
+            })
+        }
+        return array
     }
 
     /** The tool list in the shape an OpenAI-compatible endpoint expects. */

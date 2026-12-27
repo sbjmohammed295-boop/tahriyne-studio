@@ -47,9 +47,12 @@ class MedBackLoopTest {
         assertEquals(1, run.steps.size)
         assertEquals(2, run.turns)
         assertFalse(run.stopped)
-        // The second request must carry the tool result, or the model answered blind.
+        // The second request must carry the tool result, or the model answered blind. A backend
+        // without the native protocol has no tool_call_id to answer, so the result goes back as
+        // ordinary context and never as a bare "tool" message.
         val second = backend.seen[1].messages
-        assertTrue(second.any { it.role == MedBackMessage.TOOL && it.content.contains("hello") })
+        assertTrue(second.any { it.role == MedBackMessage.USER && it.content.contains("result of read_file") })
+        assertTrue(second.none { it.role == MedBackMessage.TOOL })
     }
 
     @Test
@@ -158,4 +161,55 @@ class MedBackLoopTest {
         assertTrue(lines[0].contains("\"tool\":\"list_dir\""))
         assertTrue(lines[0].contains("\"ok\":true"))
     }
+    @Test
+    fun `a native turn records its calls and answers each one by id`() {
+        val backend = Scripted(
+            listOf(
+                MedBackReply(
+                    "",
+                    listOf(
+                        MedBackToolCall("read_file", "{\"path\":\"a.txt\"}", "call_1"),
+                        MedBackToolCall("list_dir", "{\"path\":\".\"}", "call_2"),
+                    ),
+                ),
+                MedBackReply("Both done."),
+            ),
+            supportsNativeTools = true,
+        )
+        val ran = ArrayList<String>()
+        val run = loop(backend) { call ->
+            ran.add(call.name)
+            "ok " + call.name
+        }.run("system", listOf(MedBackMessage.user("look")))
+        assertEquals(listOf("read_file", "list_dir"), ran)
+        assertEquals("Both done.", run.answer)
+
+        val second = backend.seen[1].messages
+        val assistant = second.last { it.role == MedBackMessage.ASSISTANT }
+        assertEquals(listOf("call_1", "call_2"), assistant.toolCalls.map { it.id })
+        val results = second.filter { it.role == MedBackMessage.TOOL }
+        assertEquals(2, results.size)
+        assertEquals(listOf("call_1", "call_2"), results.map { it.toolCallId })
+        // The whole conversation the loop hands back is valid for a strict provider.
+        MedBackWire.validate(second)
+    }
+
+    @Test
+    fun `a provider that sends no id still produces a valid conversation`() {
+        val backend = Scripted(
+            listOf(
+                MedBackReply("", listOf(MedBackToolCall("read_file", "{}", null))),
+                MedBackReply("Done."),
+            ),
+            supportsNativeTools = true,
+        )
+        loop(backend) { "ok" }.run("system", listOf(MedBackMessage.user("look")))
+        val second = backend.seen[1].messages
+        val assistant = second.last { it.role == MedBackMessage.ASSISTANT }
+        val id = assistant.toolCalls.single().id
+        assertTrue("a generated id is never blank", !id.isNullOrBlank())
+        assertEquals(id, second.last { it.role == MedBackMessage.TOOL }.toolCallId)
+        MedBackWire.validate(second)
+    }
+
 }

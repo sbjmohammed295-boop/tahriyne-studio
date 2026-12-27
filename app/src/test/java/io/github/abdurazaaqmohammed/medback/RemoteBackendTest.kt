@@ -123,8 +123,76 @@ class RemoteBackendTest {
             val last = messages[messages.size() - 1].asJsonObject
             assertEquals("tool", last.get("role").asString)
             assertTrue(last.get("content").asString.contains("a.txt"))
+            // The regression OpenRouter rejected: a tool message must answer a call by id, and the
+            // assistant turn it answers must be in the same request with that id on it.
+            assertEquals("c1", last.get("tool_call_id").asString)
+            val assistant = messages.first { it.asJsonObject.get("role").asString == "assistant" }.asJsonObject
+            val call = assistant.getAsJsonArray("tool_calls")[0].asJsonObject
+            assertEquals("c1", call.get("id").asString)
+            assertEquals("list_dir", call.getAsJsonObject("function").get("name").asString)
         } finally {
             server.shutdown()
         }
     }
+    @Test
+    fun `a tool message with no id is refused before it reaches the network`() {
+        var posted = 0
+        val backend = RemoteBackend("https://api.openai.com/v1", "gpt-4o-mini") { _, _ ->
+            posted++
+            JsonObject().apply { addProperty("content", "ok") }
+        }
+        val broken = MedBackRequest(
+            "s",
+            listOf(
+                MedBackMessage.user("go"),
+                MedBackMessage.assistantWithCalls("", listOf(MedBackToolCall("read_file", "{}", "call_1"))),
+                MedBackMessage.tool("read_file", "hello", null),
+            ),
+            MedBackTools.catalog(),
+        )
+        val failure = runCatching { backend.chat(broken) }.exceptionOrNull()
+        assertTrue("it must fail as a build error", failure is IllegalStateException)
+        assertTrue(failure!!.message!!.contains("tool_call_id"))
+        assertEquals("nothing may go on the wire", 0, posted)
+    }
+
+    @Test
+    fun `a result for a call that is not open is refused`() {
+        val request = MedBackRequest(
+            "s",
+            listOf(
+                MedBackMessage.assistantWithCalls("", listOf(MedBackToolCall("read_file", "{}", "call_1"))),
+                MedBackMessage.tool("read_file", "hello", "call_1"),
+                MedBackMessage.tool("read_file", "hello again", "call_1"),
+            ),
+            MedBackTools.catalog(),
+        )
+        val failure = runCatching { MedBackWire.validate(request.messages) }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure!!.message!!.contains("answers no call"))
+    }
+
+    @Test
+    fun `a free provider never receives a tool message`() {
+        var sent: JsonArray? = null
+        val backend = RemoteBackend("https://text.pollinations.ai/openai", "openai-fast") { messages, _ ->
+            sent = messages
+            JsonObject().apply { addProperty("content", "ok") }
+        }
+        backend.chat(
+            MedBackRequest(
+                "s",
+                listOf(
+                    MedBackMessage.user("go"),
+                    MedBackMessage.assistant("{\"tool\":\"read_file\",\"args\":{}}"),
+                    MedBackMessage.tool("read_file", "hello", null),
+                ),
+                MedBackTools.catalog(),
+            )
+        )
+        val roles = sent!!.map { it.asJsonObject.get("role").asString }
+        assertFalse("no bare tool messages on a free endpoint", roles.contains("tool"))
+        assertEquals(listOf("system", "user", "assistant", "user"), roles)
+    }
+
 }
