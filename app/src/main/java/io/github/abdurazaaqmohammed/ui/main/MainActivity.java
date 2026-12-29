@@ -593,11 +593,20 @@ public class MainActivity extends BaseActivity implements PaneNavigationControll
     }
 
     private void checkStoragePerm() {
-        if (doesNotHaveStoragePerm(this)) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                startActivityForResult(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                        Uri.parse("package:" + getPackageName())), 0);
-            } else if (Build.VERSION.SDK_INT > 22) requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 0);
+        if (!doesNotHaveStoragePerm(this)) return;
+        // The all-files toggle only exists for apps targeting 30+; this build targets 28, where
+        // the runtime WRITE permission is the grant that reaches the whole of /sdcard.
+        if (io.github.abdurazaaqmohammed.util.io.StorageAccess.usesLegacyModel(this)) {
+            if (Build.VERSION.SDK_INT > 22) {
+                requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 0);
+            }
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            startActivityForResult(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + getPackageName())), 0);
+        } else if (Build.VERSION.SDK_INT > 22) {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 0);
         }
     }
 

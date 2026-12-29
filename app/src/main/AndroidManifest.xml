@@ -22,8 +22,8 @@
     <uses-permission android:name="android.permission.MANAGE_DEVICE_POLICY_ACCESSIBILITY" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
 
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29"/>
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"
         tools:ignore="RequestInstallPackagesPolicy" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
@@ -78,6 +78,7 @@
     </queries>
 
         <application
+            android:extractNativeLibs="true"
             android:fullBackupContent="@xml/network_backup_rules"
             android:dataExtractionRules="@xml/network_data_extraction_rules"
             android:usesCleartextTraffic="true"
@@ -748,5 +749,18 @@
                    android:name="android.accessibilityservice"
                    android:resource="@xml/accessibility_service" />
            </service>
-       </application>
+               <activity
+            android:theme="@style/Theme.Material3.DayNight.NoActionBar"
+            android:name="io.github.abdurazaaqmohammed.linux.LinuxSetupActivity"
+            android:exported="false"
+            android:label="opencode on this phone">
+        </activity>
+        <activity
+            android:theme="@style/Theme.Material3.DayNight.NoActionBar"
+            android:name="io.github.abdurazaaqmohammed.linux.LinuxTerminalActivity"
+            android:exported="false"
+            android:label="Linux terminal"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+        </activity>
+    </application>
 </manifest>

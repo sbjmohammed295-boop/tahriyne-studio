@@ -55,7 +55,7 @@ final public class SharedStorageCompat {
         String path = file.getAbsolutePath();
         if (!(path.startsWith("/storage/") || path.equals("/sdcard") || path.startsWith("/sdcard/")
                 || path.startsWith("/mnt/sdcard/") || path.startsWith("/mnt/media_rw/"))) return false;
-        if (Build.VERSION.SDK_INT < 30 || !Environment.isExternalStorageManager()) return false;
+        if (!StorageAccess.hasBroadAccess(App.getInstance())) return false;
         try {
             File parent = file.getParentFile();
             return publicPath(file) != null && file.exists() && file.canWrite()
@@ -129,7 +129,7 @@ final public class SharedStorageCompat {
      * Normal missing-parent and permission errors are left to the caller.
      */
     static boolean recoverDestination(File file) {
-        if (Build.VERSION.SDK_INT < 30 || !Environment.isExternalStorageManager()) return false;
+        if (!StorageAccess.hasBroadAccess(App.getInstance())) return false;
         Context context = App.getInstance();
         if (context == null) return false;
         try {

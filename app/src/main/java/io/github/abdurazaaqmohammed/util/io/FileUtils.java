@@ -207,7 +207,10 @@ public class FileUtils {
         return false;
     }
     public static boolean doesNotHaveStoragePerm(Context context) {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? !Environment.isExternalStorageManager() : Build.VERSION.SDK_INT > 22 && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_DENIED;
+        // At target 28 the phone is on the legacy storage model, where the runtime WRITE
+        // permission is the grant and isExternalStorageManager() is always false.
+        // StorageAccess holds both models in one place.
+        return !StorageAccess.hasBroadAccess(context);
     }
 
     public static boolean isAxml(InputStream inputStream) throws IOException {

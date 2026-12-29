@@ -15,10 +15,14 @@ android {
     defaultConfig {
         applicationId "io.github.abdurazaaqmohammed.MPManager"
         minSdk 23
-        targetSdk 37
+        // 28, not 37: Android 10+ refuses execve() of files in an app data dir for apps
+        // targeting 29+, which is what running a Linux inside the app needs (same reason
+        // Termux pins 28). Shared storage then rides on READ/WRITE_EXTERNAL_STORAGE;
+        // see StorageAccess.
+        targetSdk 28
         multiDexEnabled true
-        versionCode 125
-        versionName "2.8.7"
+        versionCode 126
+        versionName "2.9.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -133,6 +137,8 @@ android {
         // Bundle libmpio.so via jniLibs with legacy packaging so the installer
         // extracts it directly into nativeLibraryDir with executable permissions.
         jniLibs.useLegacyPackaging = true
+        // proot, its loader and its libs are executables, not shared objects to be stripped.
+        jniLibs.keepDebugSymbols.addAll(["**/libproot.so", "**/libprootloader.so", "**/libtalloc.so", "**/libandroid-shmem.so"])
     }
 
 }

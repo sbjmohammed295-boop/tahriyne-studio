@@ -33,6 +33,10 @@ public final class ProviderCatalog {
     }
 
     private static final List<Provider> ALL = List.of(
+            // opencode inside the Linux on this phone: a loopback endpoint this app serves itself
+            // (LinuxBridge), which runs the real opencode CLI. No key, no account, and no third
+            // party sees the conversation.
+            new Provider("opencode-linux", "opencode on this phone", "http://127.0.0.1:47821/v1", false, false, "opencode/big-pickle"),
             new Provider("pollinations", "Pollinations", "https://text.pollinations.ai/openai", false, true, "openai-fast"),
             new Provider("flm", "FLM (stonech.at)", "https://flm.stonech.at/v1", false, true, "auto"),
             new Provider("blockrun", "BlockRun", "https://blockrun.ai/api/v1", false, true, "nvidia/nemotron-3.5-lightning"),

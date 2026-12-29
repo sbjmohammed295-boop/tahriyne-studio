@@ -2305,6 +2305,11 @@ public final class AssistantChatFragment extends androidx.fragment.app.Fragment 
             }
         }
         String endpoint = sp.getString(P_URL, "");
+        if (endpoint.startsWith("http://127.0.0.1")) {
+            // The opencode runner is served by this app on loopback; make sure it is listening
+            // before the turn goes out, and let the Linux come up in the background.
+            io.github.abdurazaaqmohammed.linux.LinuxBridge.ensureStarted(requireContext());
+        }
         return endpoint.isEmpty()
                 ? new AgentClient("https://generativelanguage.googleapis.com/v1beta/openai", existingGeminiKey(), selectedModel())
                 : new AgentClient(endpoint, sp.getString(P_KEY, ""), selectedModel());

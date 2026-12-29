@@ -96,6 +96,8 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
                 io.github.abdurazaaqmohammed.medback.MedBackEngine.INSTANCE.setEnabled(AgentStore.prefs(this), checked));
         col.addView(engine);
         button(col, "Choose a provider (free, no key / with key)", v -> pickPreset());
+        button(col, "opencode on this phone (Linux, no key)", v -> startActivity(
+                new android.content.Intent(this, io.github.abdurazaaqmohammed.linux.LinuxSetupActivity.class)));
         button(col, "Fetch models", v -> fetch());
         button(col, "Test selected models (all if none selected)", v -> testAll());
         button(col, "Remove all failing models", v -> removeFailing());
