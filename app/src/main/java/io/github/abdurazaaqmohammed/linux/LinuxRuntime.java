@@ -173,6 +173,8 @@ public final class LinuxRuntime implements ProotEnv.Listener {
             p.onDone(false, "arm64 only");
             return;
         }
+        long freed = cleanupLegacyAlpine();
+        if (freed > 0) p.onStep("Removed the old Alpine image (" + mb(freed) + " MB freed)", 0, 0);
         long free = usableBytes();
         if (free >= 0 && free < NEEDED_BYTES) {
             p.onDone(false, "not enough space: " + mb(NEEDED_BYTES) + " MB needed, " + mb(free) + " MB free");
@@ -249,6 +251,55 @@ public final class LinuxRuntime implements ProotEnv.Listener {
         } catch (Exception e) {
             return e.getMessage();
         }
+    }
+
+    /**
+     * 2.9.0 and 2.9.1 shipped an Alpine image in the same folder this one uses, with a .ready marker
+     * and an opencode binary that satisfied every check. Left alone it would keep about 275 MB on
+     * the phone for nothing, and worse, the toolchain step would run apt inside Alpine, where apt
+     * does not exist. This removes it once, and reports how much it freed.
+     *
+     * @return bytes reclaimed, 0 when there was nothing to remove
+     */
+    public long cleanupLegacyAlpine() {
+        stop();
+        return cleanupLegacyAlpine(rootfsDir(), ctx.getCacheDir());
+    }
+
+    /** The same cleanup, without a Context, so it can be proven off the phone. */
+    public static long cleanupLegacyAlpine(File root, File cache) {
+        long freed = 0;
+        boolean alpine = new File(root, "etc/alpine-release").isFile()
+                || new File(root, "usr/sbin/apk").isFile()
+                || new File(root, "sbin/apk").isFile();
+        if (root.isDirectory() && alpine) {
+            freed += sizeOf(root);
+            ProotEnv.deleteTree(root);
+        }
+        for (String name : new String[]{"alpine-rootfs.tar.gz", "libstdcxx.apk", "libgcc.apk",
+                "oc.tgz", "opencode-2.7.0.tgz"}) {
+            File f = new File(cache, name);
+            if (f.isFile()) {
+                freed += f.length();
+                f.delete();
+            }
+        }
+        File apkDir = new File(cache, "apk");
+        if (apkDir.isDirectory()) {
+            freed += sizeOf(apkDir);
+            ProotEnv.deleteTree(apkDir);
+        }
+        return freed;
+    }
+
+    /** Bytes on disk under a file or directory. */
+    public static long sizeOf(File f) {
+        if (f == null || !f.exists()) return 0;
+        if (f.isFile()) return f.length();
+        long total = 0;
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) total += sizeOf(k);
+        return total;
     }
 
     /** True when java, apktool, aapt2 and apksigner are all present in the image. */

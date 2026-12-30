@@ -143,7 +143,18 @@ public class LinuxSetupActivity extends BaseActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        refresh();
+        // An upgrade from 2.9.0/2.9.1 leaves the Alpine image behind; clear it before anything else
+        // so the free-space figure and the state line are both true.
+        new Thread(() -> {
+            long freed = LinuxRuntime.get(this).cleanupLegacyAlpine();
+            runOnUiThread(() -> {
+                if (freed > 0) {
+                    progressText.setText("Removed the old Alpine image: "
+                            + LinuxRuntime.mb(freed) + " MB freed.");
+                }
+                refresh();
+            });
+        }, "legacy-cleanup").start();
     }
 
     private void refresh() {

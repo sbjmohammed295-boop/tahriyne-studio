@@ -21,8 +21,8 @@ android {
         // see StorageAccess.
         targetSdk 28
         multiDexEnabled true
-        versionCode 128
-        versionName "2.9.2"
+        versionCode 129
+        versionName "2.9.3"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
 
