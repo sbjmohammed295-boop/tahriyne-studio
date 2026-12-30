@@ -104,9 +104,14 @@ public class ToolsHubActivity extends BaseActivity {
         toolbar.getMenu().add(0, 1, 0, R.string.tools_hub_theme).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         toolbar.getMenu().add(0, 2, 1, R.string.tools_hub_refresh_packs).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         toolbar.getMenu().add(0, 3, 2, R.string.plugin_info).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
+        toolbar.getMenu().add(0, 4, 3, "Build and sign").setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER);
         toolbar.setOnMenuItemClickListener(item -> {
             if (item.getItemId() == 2) {
                 refreshCatalog();
+                return true;
+            }
+            if (item.getItemId() == 4) {
+                startActivity(new Intent(this, io.github.abdurazaaqmohammed.feature.build.BuildActivity.class));
                 return true;
             }
             if (item.getItemId() == 3) {

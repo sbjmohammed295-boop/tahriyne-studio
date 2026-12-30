@@ -204,10 +204,53 @@ public final class LinuxBridge {
             }
         }
         if (messages.isEmpty()) throw new IOException("no messages in the request");
+
+        // Studio's own tools, offered to opencode. It has no idea these exist otherwise, which is
+        // exactly why it used to answer "I have no build tool" while Studio was holding one.
+        JsonArray tools = request.has("tools") && request.get("tools").isJsonArray()
+                ? request.getAsJsonArray("tools") : null;
+        java.util.Set<String> toolNames = new java.util.LinkedHashSet<>();
+        String catalogue = catalogue(tools, toolNames);
+
         String prompt = LinuxRuntime.flatten(messages);
+        if (!toolNames.isEmpty()) prompt = prompt + "\n\n" + catalogue;
         LinuxRuntime runtime = LinuxRuntime.get(ctx);
         if (!runtime.installed()) throw new IOException("opencode is not set up on this phone yet");
         String answer = runtime.ask(prompt, model);
+
+        JsonObject call = toolNames.isEmpty() ? null : parseCall(answer, toolNames);
+        if (call != null) {
+            String name = call.get("name").getAsString();
+            JsonElement args = call.get("arguments");
+            String argsJson = args == null ? "{}" : (args.isJsonPrimitive() ? args.getAsString() : args.toString());
+            if (argsJson.trim().isEmpty()) argsJson = "{}";
+            JsonObject fn = new JsonObject();
+            fn.addProperty("name", name);
+            fn.addProperty("arguments", argsJson);
+            JsonObject callObj = new JsonObject();
+            callObj.addProperty("id", "call_linux_" + System.currentTimeMillis());
+            callObj.addProperty("type", "function");
+            callObj.add("function", fn);
+            JsonArray calls = new JsonArray();
+            calls.add(callObj);
+            JsonObject message = new JsonObject();
+            message.addProperty("role", "assistant");
+            message.addProperty("content", "");
+            message.add("tool_calls", calls);
+            JsonObject choice = new JsonObject();
+            choice.addProperty("index", 0);
+            choice.add("message", message);
+            choice.addProperty("finish_reason", "tool_calls");
+            JsonArray choices = new JsonArray();
+            choices.add(choice);
+            JsonObject root = new JsonObject();
+            root.addProperty("id", "chatcmpl-linux-" + System.currentTimeMillis());
+            root.addProperty("object", "chat.completion");
+            root.addProperty("created", System.currentTimeMillis() / 1000L);
+            root.addProperty("model", model == null || model.isEmpty() ? "opencode" : model);
+            root.add("choices", choices);
+            return root.toString();
+        }
 
         JsonObject message = new JsonObject();
         message.addProperty("role", "assistant");
@@ -225,6 +268,90 @@ public final class LinuxBridge {
         root.addProperty("model", model == null || model.isEmpty() ? "opencode" : model);
         root.add("choices", choices);
         return root.toString();
+    }
+
+    /**
+     * The tools Studio sent, written out for a model that only speaks text, plus the one rule that
+     * makes the translation work: to call one, answer with that JSON and nothing else.
+     */
+    static String catalogue(JsonArray tools, java.util.Set<String> names) {
+        if (tools == null || tools.size() == 0) return "";
+        StringBuilder sb = new StringBuilder();
+        sb.append("Tools you can call on this phone (they are the app's own tools):\n");
+        for (JsonElement e : tools) {
+            if (!e.isJsonObject()) continue;
+            JsonObject t = e.getAsJsonObject();
+            JsonObject fn = t.has("function") && t.get("function").isJsonObject()
+                    ? t.getAsJsonObject("function") : t;
+            String name = fn.has("name") ? fn.get("name").getAsString() : "";
+            if (name.isEmpty()) continue;
+            names.add(name);
+            sb.append("- ").append(name);
+            String params = params(fn);
+            if (!params.isEmpty()) sb.append("(").append(params).append(")");
+            if (fn.has("description") && fn.get("description").isJsonPrimitive()) {
+                sb.append(": ").append(fn.get("description").getAsString());
+            }
+            sb.append('\n');
+        }
+        if (names.isEmpty()) return "";
+        sb.append("\nYou cannot use any tool of your own. Do not read or write files yourself.\n");
+        sb.append("If the request needs one of these tools, answer with ONLY this JSON and nothing else:\n");
+        sb.append("{\"tool\":\"<name>\",\"arguments\":{...}}\n");
+        sb.append("Otherwise answer the user in plain text, in their language, with no JSON at all.");
+        return sb.toString();
+    }
+
+    private static String params(JsonObject fn) {
+        if (!fn.has("parameters") || !fn.get("parameters").isJsonObject()) return "";
+        JsonObject p = fn.getAsJsonObject("parameters");
+        if (!p.has("properties") || !p.getAsJsonObject("properties").isJsonObject()) return "";
+        JsonObject props = p.getAsJsonObject("properties");
+        StringBuilder sb = new StringBuilder();
+        for (String key : props.keySet()) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(key);
+        }
+        return sb.toString();
+    }
+
+    /** Reads a tool call out of the answer, and only accepts a name that was actually offered. */
+    static JsonObject parseCall(String answer, java.util.Set<String> names) {
+        if (answer == null) return null;
+        String text = answer.trim();
+        if (text.startsWith("```")) {
+            int firstNewline = text.indexOf('\n');
+            int lastFence = text.lastIndexOf("```");
+            if (firstNewline > 0 && lastFence > firstNewline) {
+                text = text.substring(firstNewline + 1, lastFence).trim();
+            }
+        }
+        JsonObject o = asObject(text);
+        if (o == null) {
+            int start = text.indexOf('{');
+            int end = text.lastIndexOf('}');
+            if (start >= 0 && end > start) o = asObject(text.substring(start, end + 1));
+        }
+        if (o == null) return null;
+        String name = null;
+        if (o.has("tool") && o.get("tool").isJsonPrimitive()) name = o.get("tool").getAsString();
+        else if (o.has("name") && o.get("name").isJsonPrimitive()) name = o.get("name").getAsString();
+        if (name == null || !names.contains(name)) return null;
+        JsonElement args = o.has("arguments") ? o.get("arguments")
+                : o.has("args") ? o.get("args") : o.has("parameters") ? o.get("parameters") : null;
+        JsonObject out = new JsonObject();
+        out.addProperty("name", name);
+        if (args != null) out.add("arguments", args);
+        return out;
+    }
+
+    private static JsonObject asObject(String text) {
+        try {
+            JsonElement e = JsonParser.parseString(text);
+            return e.isJsonObject() ? e.getAsJsonObject() : null;
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     /** A message's content is a string, or a list of text parts, depending on the client. */

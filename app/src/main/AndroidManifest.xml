@@ -762,5 +762,12 @@
             android:label="Linux terminal"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
         </activity>
+            <activity
+            android:theme="@style/Theme.Material3.DayNight.NoActionBar"
+            android:name="io.github.abdurazaaqmohammed.feature.build.BuildActivity"
+            android:exported="false"
+            android:label="Build and sign"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+        </activity>
     </application>
 </manifest>
