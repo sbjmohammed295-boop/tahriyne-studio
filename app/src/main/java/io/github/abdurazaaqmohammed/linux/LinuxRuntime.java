@@ -29,43 +29,38 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class LinuxRuntime implements ProotEnv.Listener {
 
-    /** Pinned by sha256, like the on-device models: a changed download is refused, not run. */
+    /**
+     * Debian bookworm-slim (arm64), pinned by sha256 and served from this repo's own release so the
+     * download is one plain URL that never changes: apktool needs a glibc userland, and the JDK,
+     * apktool, aapt2 and apksigner all come from Debian's own arm64 archive.
+     */
     private static final String ROOTFS_URL =
-            "https://dl-cdn.alpinelinux.org/alpine/v3.20/releases/aarch64/alpine-minirootfs-3.20.9-aarch64.tar.gz";
-    private static final long ROOTFS_BYTES = 3949657L;
+            "https://github.com/sbjmohammed295-boop/tahriyne-studio/releases/download/v2.9.2/debian-bookworm-slim-arm64.tar.gz";
+    private static final long ROOTFS_BYTES = 28154115L;
     private static final String ROOTFS_SHA =
-            "7e8b4adbf33b1363b90b50e614bbe7bf3d2c8863f9f1718cbc65a883b27c2f43";
+            "e8aec582d9747d2837a39db4c7b4a443b1e28562159b1ad600f6237f25b83900";
 
+    /** opencode's glibc arm64 build, which is the one that runs in Debian. */
     public static final String OPENCODE_VERSION = "2.7.0";
     private static final String OPENCODE_URL =
-            "https://registry.npmjs.org/@opencode/cli-linux-arm64-musl/-/cli-linux-arm64-musl-"
+            "https://registry.npmjs.org/@opencode/cli-linux-arm64/-/cli-linux-arm64-"
                     + OPENCODE_VERSION + ".tgz";
-    private static final long OPENCODE_BYTES = 127208946L;
+    private static final long OPENCODE_BYTES = 128285326L;
     private static final String OPENCODE_SHA =
-            "5c938221b3a8734a66d79f5bdc48e8e82b9eaa776f7761194a2c13399464f662";
+            "c6ce12e19eb0f8fd62f2f6e9c711c468ffded55ab4c1e76dc1b44c034f8446e6";
 
-    /**
-     * The Alpine minirootfs carries musl but not libstdc++, and opencode's musl build needs
-     * libstdc++.so.6 (which itself needs libgcc_s.so.1). Both come from Alpine's own packages for
-     * the same release: two small .apk files, unpacked into the image at install time.
-     */
-    private static final String LIBSTDCXX_URL =
-            "https://dl-cdn.alpinelinux.org/alpine/v3.20/main/aarch64/libstdc++-13.2.1_git20240309-r1.apk";
-    private static final long LIBSTDCXX_BYTES = 885578L;
-    private static final String LIBSTDCXX_SHA =
-            "ee68ab3af02350f2135b6c0de393a55be88fbb20171e6182cdda6517c38b60a0";
+    /** The build toolchain, installed once inside the image with apt (arm64, from Debian). */
+    private static final String APT_INSTALL =
+            "DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends "
+                    + "openjdk-17-jre-headless apktool aapt zipalign apksigner";
 
-    private static final String LIBGCC_URL =
-            "https://dl-cdn.alpinelinux.org/alpine/v3.20/main/aarch64/libgcc-13.2.1_git20240309-r1.apk";
-    private static final long LIBGCC_BYTES = 50808L;
-    private static final String LIBGCC_SHA =
-            "0d6aabf922c91c8bfc62cf625366a6669d67048c3a4fef2318a1246f152de2c0";
+    /** Markers of a finished toolchain, so a half-done apt run is retried instead of trusted. */
+    private static final String[] TOOLCHAIN_FILES = {
+            "/usr/bin/java", "/usr/bin/apktool", "/usr/bin/aapt2", "/usr/bin/apksigner",
+    };
 
-    /** The runtime library that proves the extra packages are in place. */
-    private static final String LIBSTDCXX_FILE = "/usr/lib/libstdc++.so.6.0.32";
-
-    /** Download plus unpack, with room to spare: the tarball and the tree exist together. */
-    public static final long NEEDED_BYTES = 430L * 1024 * 1024;
+    /** Download plus unpack plus toolchain, with room to spare: tarballs and trees coexist. */
+    public static final long NEEDED_BYTES = 700L * 1024 * 1024;
 
     /** The free models opencode serves to its own client. "auto" lets it choose. */
     public static final String[] FREE_MODELS = {
@@ -153,7 +148,9 @@ public final class LinuxRuntime implements ProotEnv.Listener {
         if (!supported()) return "This build runs opencode on arm64 phones only; this phone reports " + Build.SUPPORTED_ABIS[0] + ".";
         if (!rootfsReady()) return "Not set up yet. Nothing has been downloaded.";
         if (!installed()) return "The Linux image is here; opencode is still missing.";
-        return "Ready: Alpine image and opencode " + OPENCODE_VERSION + " on this phone.";
+        if (!buildToolsReady()) return "opencode is ready; the build toolchain is not installed yet.";
+        return "Ready: Debian image, opencode " + OPENCODE_VERSION
+                + ", and the build toolchain (JDK, apktool, aapt2, apksigner).";
     }
 
     public void addWatcher(ProotEnv.Listener l) {
@@ -209,22 +206,6 @@ public final class LinuxRuntime implements ProotEnv.Listener {
                     return;
                 }
             }
-            if (!new File(rootfsDir(), LIBSTDCXX_FILE).isFile()) {
-                File stdcxx = new File(cache, "libstdcxx.apk");
-                File libgcc = new File(cache, "libgcc.apk");
-                download(LIBSTDCXX_URL, stdcxx, LIBSTDCXX_BYTES, LIBSTDCXX_SHA, p,
-                        "libstdc++ (opencode needs it, " + mb(LIBSTDCXX_BYTES) + " KB)");
-                download(LIBGCC_URL, libgcc, LIBGCC_BYTES, LIBGCC_SHA, p,
-                        "libgcc (" + mb(LIBGCC_BYTES) + " KB)");
-                p.onStep("Unpacking the runtime libraries", 0, 0);
-                String err = installLibs(stdcxx, libgcc);
-                stdcxx.delete();
-                libgcc.delete();
-                if (err != null) {
-                    p.onDone(false, err);
-                    return;
-                }
-            }
             if (!opencodeBinary().isFile()) {
                 File tgz = new File(cache, "opencode-" + OPENCODE_VERSION + ".tgz");
                 download(OPENCODE_URL, tgz, OPENCODE_BYTES, OPENCODE_SHA, p, "opencode " + OPENCODE_VERSION + " (" + mb(OPENCODE_BYTES) + " MB)");
@@ -236,75 +217,46 @@ public final class LinuxRuntime implements ProotEnv.Listener {
                     return;
                 }
             }
+            if (!buildToolsReady()) {
+                p.onStep("Installing the build toolchain (JDK, apktool, aapt2, apksigner) - this takes a few minutes", 0, 0);
+                String err = installToolchain();
+                if (err != null) {
+                    p.onDone(false, "toolchain: " + err);
+                    return;
+                }
+            }
             p.onDone(true, null);
         } catch (Exception e) {
             p.onDone(false, e.getClass().getSimpleName() + ": " + e.getMessage());
         }
     }
 
-    /** Unpacks the two Alpine packages and copies their usr/lib into the image. */
-    private String installLibs(File stdcxxApk, File libgccApk) {
-        File tmp = new File(ctx.getCacheDir(), "apk");
-        ProotEnv.deleteTree(tmp);
-        tmp.mkdirs();
+    /**
+     * apt inside the image. The whole reason this image is Debian: apktool needs a JRE, and the
+     * JRE, apktool, aapt2 and apksigner all come from Debian's own arm64 archive.
+     */
+    private String installToolchain() {
         try {
-            for (File apk : new File[]{stdcxxApk, libgccApk}) {
-                File into = new File(tmp, apk.getName());
-                into.mkdirs();
-                try (InputStream in = new java.io.FileInputStream(apk)) {
-                    java.util.zip.GZIPInputStream gz = new java.util.zip.GZIPInputStream(in, 65536);
-                    TarExtractor tx = new TarExtractor(into, new AndroidFs(), 0, null);
-                    tx.setContinueAcrossArchives(true);
-                    tx.extract(gz);
-                    gz.close();
-                }
+            if (!startShell()) return "the shell did not start";
+            run("apt-get update", 600_000L);
+            String out = run(APT_INSTALL, 1_800_000L);
+            if (!buildToolsReady()) {
+                String tail = out.length() > 600 ? out.substring(out.length() - 600) : out;
+                return "the packages did not install. apt said:\n" + tail;
             }
-            File src = new File(tmp, "libstdc++-13.2.1_git20240309-r1.apk/usr/lib");
-            File srcGcc = new File(tmp, "libgcc-13.2.1_git20240309-r1.apk/usr/lib");
-            File dest = new File(rootfsDir(), "usr/lib");
-            dest.mkdirs();
-            int copied = 0;
-            for (File dir : new File[]{src, srcGcc}) {
-                File[] kids = dir.listFiles();
-                if (kids == null) continue;
-                for (File k : kids) {
-                    File target = new File(dest, k.getName());
-                    if (target.exists()) target.delete();
-                    if (ProotEnv.isLink(k)) {
-                        try {
-                            android.system.Os.symlink(android.system.Os.readlink(k.getAbsolutePath()),
-                                    target.getAbsolutePath());
-                        } catch (Throwable ignored) {
-                        }
-                    } else {
-                        copy(k, target);
-                    }
-                    copied++;
-                }
-            }
-            ProotEnv.deleteTree(tmp);
-            if (copied == 0) return "the runtime libraries did not unpack";
-            if (!new File(rootfsDir(), LIBSTDCXX_FILE).isFile()) {
-                return "libstdc++ is still missing after unpacking";
-            }
+            run("apktool --version", 120_000L);
             return null;
         } catch (Exception e) {
-            ProotEnv.deleteTree(tmp);
-            return "libraries: " + e.getMessage();
+            return e.getMessage();
         }
     }
 
-    private static void copy(File from, File to) throws IOException {
-        try (java.io.FileInputStream in = new java.io.FileInputStream(from);
-             java.io.FileOutputStream out = new java.io.FileOutputStream(to)) {
-            byte[] buf = new byte[65536];
-            int n;
-            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+    /** True when java, apktool, aapt2 and apksigner are all present in the image. */
+    public boolean buildToolsReady() {
+        for (String path : TOOLCHAIN_FILES) {
+            if (!new File(rootfsDir(), path).isFile()) return false;
         }
-        try {
-            android.system.Os.chmod(to.getAbsolutePath(), 0644);
-        } catch (Throwable ignored) {
-        }
+        return true;
     }
 
     private String unpackOpencode(File tgz, Progress p) {
