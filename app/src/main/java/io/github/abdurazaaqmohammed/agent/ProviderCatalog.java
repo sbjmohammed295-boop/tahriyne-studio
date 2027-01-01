@@ -16,14 +16,25 @@ public final class ProviderCatalog {
         public final String baseUrl;
         public final boolean needsKey;
         public final boolean free;
+        /**
+         * Every model on this provider runs on a free trial tier with the user's own key. Not the
+         * same thing as {@link #free}: that one means a shared endpoint with no key, which this app
+         * sends no tools to and paces. This one keeps its tools and is not paced.
+         */
+        public final boolean freeTier;
         public final String defaultModel;
 
         Provider(String id, String label, String baseUrl, boolean needsKey, boolean free, String defaultModel) {
+            this(id, label, baseUrl, needsKey, free, false, defaultModel);
+        }
+
+        Provider(String id, String label, String baseUrl, boolean needsKey, boolean free, boolean freeTier, String defaultModel) {
             this.id = id;
             this.label = label;
             this.baseUrl = baseUrl;
             this.needsKey = needsKey;
             this.free = free;
+            this.freeTier = freeTier;
             this.defaultModel = defaultModel == null ? "" : defaultModel;
         }
 
@@ -44,7 +55,14 @@ public final class ProviderCatalog {
             new Provider("opencode", "OpenCode Zen", "https://opencode.ai/zen/v1", true, false, ""),
             new Provider("openrouter", "OpenRouter", "https://openrouter.ai/api/v1", true, false, ""),
             new Provider("openai", "OpenAI", "https://api.openai.com/v1", true, false, "gpt-4o-mini"),
-            new Provider("groq", "Groq", "https://api.groq.com/openai/v1", true, false, ""));
+            new Provider("groq", "Groq", "https://api.groq.com/openai/v1", true, false, ""),
+            // NVIDIA's NIM catalog: OpenAI-compatible chat completions at integrate.api.nvidia.com,
+            // the user's own nvapi- key, and a free trial tier on every model, no card. Deliberately
+            // not marked "free": a free entry here means a shared keyless endpoint, which this app
+            // sends no tools to and paces at one reply every 45 seconds. The default model is one of
+            // the two that GET /v1/models lists as supporting tool calls, which the agent loop needs.
+            new Provider("nvidia", "NVIDIA (build.nvidia.com)", "https://integrate.api.nvidia.com/v1",
+                    true, false, true, "moonshotai/kimi-k3.1-pro"));
 
     private ProviderCatalog() {
     }
@@ -65,6 +83,12 @@ public final class ProviderCatalog {
         if (id == null) return null;
         for (Provider p : ALL) if (p.id.equals(id)) return p;
         return null;
+    }
+
+    /** True when this provider's models all run on a free trial with the user's own key. */
+    public static boolean isFreeTier(String id) {
+        Provider p = byId(id);
+        return p != null && p.freeTier;
     }
 
     /** The free providers, in the order the settings screen offers them. */

@@ -165,6 +165,7 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
                     key.setText(saved != null ? saved.key : "");
                     String model = saved != null && !saved.model.isEmpty() ? saved.model : chosen.defaultModel;
                     boolean free = chosen.free;
+                    boolean freeTier = chosen.freeTier;
                     if (!model.isEmpty()) {
                         AgentStore.prefs(this).edit().putString(AgentStore.P_MODEL, model).apply();
                         boolean have = false;
@@ -179,6 +180,7 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
                         }
                     }
                     setStatus(free ? "Free endpoint, no key needed. Third-party service: do not send private data. Tap Test or Fetch models."
+                            : freeTier ? "Paste your key for this provider, then tap Fetch models. Every model here has a free trial tier."
                             : "Paste your API key for this provider, then tap Fetch models.");
                 })
                 .show();
@@ -305,7 +307,9 @@ public class AgentSettingsActivity extends BaseActivity implements io.github.abd
         String f = filter.getText().toString().trim().toLowerCase();
         int shown = 0;
         ProviderCatalog.Provider provider = ProviderCatalog.byUrl(url.getText().toString());
-        boolean providerIsFree = provider != null && provider.free;
+        // A free trial tier counts as free for this switch, but it is not a shared keyless endpoint:
+        // ProviderRequestPolicy only reads Provider.free, so tools and pacing are left alone.
+        boolean providerIsFree = provider != null && (provider.free || provider.freeTier);
         for (AgentStore.Entry e : models) {
             if (!f.isEmpty() && !e.id.toLowerCase().contains(f)) continue;
             if (freeOnly != null && freeOnly.isChecked() && !ModelNames.isFree(e.id, providerIsFree)) continue;
